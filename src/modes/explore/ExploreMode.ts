@@ -26,6 +26,7 @@ import { pollGamepadInput } from './gamepad';
 import { Hud, hudModel } from './hud';
 import { combineInputs, keysToInput } from './input';
 import { KeyboardController } from './keyboard';
+import { LatestOnly } from '../../util/latestOnly';
 
 /** 國父紀念館廣場:開闊地面,正對台北 101 */
 export const DEFAULT_START = { lat: 25.04, lon: 121.5602 };
@@ -57,7 +58,8 @@ export class ExploreMode {
   private lensIndex = 0;
   private aspect: OutputAspect = '16:9';
   private speedMode: SpeedMode = 'normal';
-  private busy = false;
+  /** Teleports are async (ground loading); a newer move or a jump to a saved view supersedes them. */
+  private readonly moves = new LatestOnly();
   private lastFrame = performance.now();
   private lastSample = 0;
   private readonly keyboard: KeyboardController;
@@ -88,6 +90,8 @@ export class ExploreMode {
   }
 
   applyView(v: ViewState): void {
+    this.moves.cancel();
+    this.lastFrame = performance.now();
     this.drone = initialDrone(v.lon, v.lat, v.height, v.heading, v.pitch);
     const takeoff: { lon: number; lat: number; groundHeight: number | null } = { lon: v.lon, lat: v.lat, groundHeight: null };
     this.takeoff = takeoff;
@@ -108,13 +112,14 @@ export class ExploreMode {
 
   /** Jumps to a new place and hovers START_AGL above the real ground there (works on mountains too). */
   async teleport(lat: number, lon: number): Promise<void> {
-    this.busy = true;
+    const op = this.moves.begin();
     try {
       this.o.viewer.camera.setView({
         destination: Cartesian3.fromDegrees(lon, lat, 10000),
         orientation: { heading: 0, pitch: -CesiumMath.PI_OVER_TWO, roll: 0 },
       });
       const ground = await groundHeightMostDetailed(this.o.viewer, lon, lat);
+      if (!op.isCurrent()) return; // superseded by a newer search, map pick or saved-shot jump
       // Unknown ground: wait high up (never inside a mountain) and drop down once it is sampled.
       this.drone = initialDrone(lon, lat, ground === undefined ? SAFE_WAIT_HEIGHT : ground + START_AGL, this.drone.heading);
       this.pendingAgl = ground === undefined ? START_AGL : null;
@@ -124,7 +129,7 @@ export class ExploreMode {
       this.lastSafe = { lon, lat };
       this.o.onLocationChange(lat, lon, 'wallTime');
     } finally {
-      this.busy = false;
+      op.end();
       this.lastFrame = performance.now();
     }
   }
@@ -151,6 +156,8 @@ export class ExploreMode {
 
   /** withThumbnail must be false for Google sources: Google Maps content may not be stored. */
   async captureShot(withThumbnail: boolean): Promise<Shot> {
+    // Mid-teleport the camera shows the 10 km overview, not the drone's view.
+    if (this.moves.busy) throw new Error('正在移動到新地點,請稍候再收藏');
     const thumbnail = withThumbnail ? await captureFrame(this.o.viewer) : undefined;
     const altAgl = this.ground === undefined ? null : this.drone.height - this.ground;
     return newShot(this.currentView(), altAgl, thumbnail);
@@ -186,7 +193,7 @@ export class ExploreMode {
     const now = performance.now();
     const dt = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
-    if (this.busy) return;
+    if (this.moves.busy) return;
 
     const range = this.profile.gimbalPitchRange;
     const input = combineInputs(keysToInput(this.keyboard.pressed), pollGamepadInput());
@@ -201,7 +208,7 @@ export class ExploreMode {
 
   /** Runs after render (picking inside preRender is unsafe), throttled. */
   private sample(): void {
-    if (this.busy) return;
+    if (this.moves.busy) return;
     const now = performance.now();
     if (now - this.lastSample < GROUND_SAMPLE_MS) return;
     this.lastSample = now;
