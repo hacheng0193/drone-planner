@@ -1,5 +1,6 @@
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import './styles.css';
+import { inject } from '@vercel/analytics';
 import { createViewer, setSceneTime } from './engine/scene';
 import { hasWebGL2 } from './engine/support';
 import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
@@ -62,6 +63,9 @@ function describeUnavailable(failures: Record<string, string>): string {
 }
 
 async function main(): Promise<void> {
+  // Initialize Vercel Web Analytics
+  inject();
+
   if (!hasWebGL2()) {
     showFatal('此瀏覽器不支援 WebGL2', '請使用最新版 Chrome、Edge、Safari 或 Firefox,並確認已開啟硬體加速。');
     return;
