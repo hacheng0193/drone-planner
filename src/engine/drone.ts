@@ -1,0 +1,112 @@
+import { normalizeDeg360, offsetLonLat } from './geo';
+
+export type SpeedMode = 'cine' | 'normal' | 'sport';
+
+export interface SpeedLimits {
+  horizontal: number;
+  up: number;
+  down: number;
+  yawDegPerSec: number;
+}
+
+/** Rough DJI-like limits (m/s, deg/s). */
+export const SPEED_LIMITS: Record<SpeedMode, SpeedLimits> = {
+  cine: { horizontal: 3, up: 2, down: 1.5, yawDegPerSec: 30 },
+  normal: { horizontal: 10, up: 5, down: 4, yawDegPerSec: 60 },
+  sport: { horizontal: 16, up: 6, down: 5, yawDegPerSec: 90 },
+};
+
+export const SPEED_MODE_LABELS: Record<SpeedMode, string> = { cine: 'C 平穩', normal: 'N 一般', sport: 'S 運動' };
+
+const SPEED_ORDER: SpeedMode[] = ['cine', 'normal', 'sport'];
+
+/** Longest simulated step; bigger frame gaps (e.g. a background tab) are truncated. */
+export const MAX_STEP_SECONDS = 0.1;
+const RESPONSE_TAU_SECONDS = 0.35;
+const GIMBAL_DEG_PER_SEC = 45;
+
+export interface DroneState {
+  lon: number;
+  lat: number;
+  /** WGS84 ellipsoidal height, meters. */
+  height: number;
+  /** Degrees clockwise from north, [0, 360). */
+  heading: number;
+  /** Degrees; negative looks down. */
+  gimbalPitch: number;
+  vForward: number;
+  vRight: number;
+  vUp: number;
+  yawRate: number;
+}
+
+/** Each axis in [-1, 1]. */
+export interface ControlInput {
+  forward: number;
+  right: number;
+  up: number;
+  yaw: number;
+  gimbal: number;
+}
+
+export const NO_INPUT: ControlInput = { forward: 0, right: 0, up: 0, yaw: 0, gimbal: 0 };
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+const approach = (current: number, target: number, k: number) => current + (target - current) * k;
+
+export function initialDrone(lon: number, lat: number, height: number, heading = 0, gimbalPitch = -15): DroneState {
+  return { lon, lat, height, heading: normalizeDeg360(heading), gimbalPitch, vForward: 0, vRight: 0, vUp: 0, yawRate: 0 };
+}
+
+export function stepDrone(
+  s: DroneState,
+  input: ControlInput,
+  dtSeconds: number,
+  mode: SpeedMode,
+  gimbalRange: readonly [number, number],
+): DroneState {
+  const dt = clamp(dtSeconds, 0, MAX_STEP_SECONDS);
+  const lim = SPEED_LIMITS[mode];
+  const k = 1 - Math.exp(-dt / RESPONSE_TAU_SECONDS);
+
+  let vForward = approach(s.vForward, input.forward * lim.horizontal, k);
+  let vRight = approach(s.vRight, input.right * lim.horizontal, k);
+  const horizontal = Math.hypot(vForward, vRight);
+  if (horizontal > lim.horizontal) {
+    vForward *= lim.horizontal / horizontal;
+    vRight *= lim.horizontal / horizontal;
+  }
+  const vUp = approach(s.vUp, input.up >= 0 ? input.up * lim.up : input.up * lim.down, k);
+  const yawRate = approach(s.yawRate, input.yaw * lim.yawDegPerSec, k);
+
+  const heading = normalizeDeg360(s.heading + yawRate * dt);
+  const h = (heading * Math.PI) / 180;
+  const east = (vForward * Math.sin(h) + vRight * Math.cos(h)) * dt;
+  const north = (vForward * Math.cos(h) - vRight * Math.sin(h)) * dt;
+  const pos = offsetLonLat(s.lon, s.lat, east, north);
+
+  return {
+    ...pos,
+    height: s.height + vUp * dt,
+    heading,
+    gimbalPitch: clamp(s.gimbalPitch + input.gimbal * GIMBAL_DEG_PER_SEC * dt, gimbalRange[0], gimbalRange[1]),
+    vForward,
+    vRight,
+    vUp,
+    yawRate,
+  };
+}
+
+export function adjustGimbal(s: DroneState, deltaDeg: number, gimbalRange: readonly [number, number]): DroneState {
+  return { ...s, gimbalPitch: clamp(s.gimbalPitch + deltaDeg, gimbalRange[0], gimbalRange[1]) };
+}
+
+/** Keeps the drone above known ground; unknown ground (tiles not loaded) leaves height untouched. */
+export function clampToGround(height: number, groundHeight: number | undefined, minClearance = 0.5): number {
+  if (groundHeight === undefined) return height;
+  return Math.max(height, groundHeight + minClearance);
+}
+
+export function nextSpeedMode(mode: SpeedMode): SpeedMode {
+  return SPEED_ORDER[(SPEED_ORDER.indexOf(mode) + 1) % SPEED_ORDER.length];
+}
