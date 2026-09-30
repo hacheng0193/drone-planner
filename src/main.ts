@@ -9,9 +9,10 @@ import { OsmSource } from './sources/osmSource';
 import { loadBestSource, type SceneSource } from './sources/SceneSource';
 import { AppStore, describeSaveError } from './state/appStore';
 import { loadOrCreateProject } from './state/bootstrap';
-import type { ViewState } from './state/project';
+import type { Shot, ViewState } from './state/project';
 import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
+import { Filmstrip } from './ui/filmstrip';
 import { SearchBar } from './ui/searchBar';
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
@@ -83,6 +84,17 @@ async function main(): Promise<void> {
     store.setLastView(v);
   }, 1000);
 
+  const capture = async () => {
+    try {
+      store.addShot(await explore.captureShot());
+      stage.classList.remove('flash');
+      void stage.offsetWidth; // restart the flash animation
+      stage.classList.add('flash');
+    } catch (e) {
+      toast(`收藏失敗:${(e as Error).message}`, 'warn');
+    }
+  };
+
   const explore: ExploreMode = new ExploreMode({
     viewer,
     stage,
@@ -92,11 +104,40 @@ async function main(): Promise<void> {
     onLocationChange: (lat, lon, keep) => timePanel.setLocation(lat, lon, keep),
     onStatus: ({ lensLabel, aspect }) => topbar.setLens(`${lensLabel} · ${aspect}`),
     onNotice: (m) => toast(m, 'warn', 6000),
+    onCaptureKey: () => void capture(),
   });
+
+  const gotoShot = (shot: Shot) => {
+    if (shot.profileId !== store.get().droneProfileId && DRONE_PROFILES.some((p) => p.id === shot.profileId)) {
+      store.setDroneProfile(shot.profileId);
+      topbar.setProfile(shot.profileId);
+    }
+    explore.applyView(shot);
+    timePanel.setInstant(new Date(shot.time));
+  };
+
+  const filmstrip = new Filmstrip(filmSlot, {
+    onCapture: () => void capture(),
+    onSelect: gotoShot,
+    onDelete: (id) => store.removeShot(id),
+  });
+  filmstrip.render(store.get().shots);
+  store.subscribe((p) => filmstrip.render(p.shots));
 
   new SearchBar(topbar.searchSlot, env.googleKey, async (r) => {
     await explore.teleport(r.lat, r.lon);
     toast(`已前往:${r.label}`);
+  });
+
+  topbar.shareButton.addEventListener('click', async () => {
+    syncView.flush();
+    topbar.shareButton.blur();
+    try {
+      await navigator.clipboard.writeText(location.href);
+      toast('已複製分享連結');
+    } catch {
+      toast(`請手動複製網址:${location.href}`, 'warn', 10000);
+    }
   });
 
   await explore.start(initialView);

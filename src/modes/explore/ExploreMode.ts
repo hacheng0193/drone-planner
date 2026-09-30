@@ -1,11 +1,12 @@
 import { Cartesian3, Math as CesiumMath, type Viewer } from 'cesium';
+import { captureFrame } from '../../engine/capture';
 import { aspectRatio, sensorHorizontalFovRad, type OutputAspect } from '../../engine/camera';
 import { adjustGimbal, clampToGround, initialDrone, nextSpeedMode, stepDrone, type DroneState, type SpeedMode } from '../../engine/drone';
 import { applyDroneCamera, groundHeightAt, groundHeightMostDetailed } from '../../engine/scene';
 import { sunPosition } from '../../engine/sun';
 import { getLens, getProfile, type DroneProfile, type Lens } from '../../profiles/drones';
 import type { AppStore } from '../../state/appStore';
-import type { ViewState } from '../../state/project';
+import { newShot, type Shot, type ViewState } from '../../state/project';
 import { stageRect } from '../../ui/layout';
 import type { KeepTime } from '../../ui/timePanel';
 import { pollGamepadInput } from './gamepad';
@@ -27,6 +28,7 @@ export interface ExploreOptions {
   onLocationChange(lat: number, lon: number, keep: KeepTime): void;
   onStatus(status: { lensLabel: string; aspect: OutputAspect }): void;
   onNotice(message: string): void;
+  onCaptureKey(): void;
 }
 
 export class ExploreMode {
@@ -117,6 +119,12 @@ export class ExploreMode {
     };
   }
 
+  async captureShot(): Promise<Shot> {
+    const thumbnail = await captureFrame(this.o.viewer);
+    const altAgl = this.ground === undefined ? null : this.drone.height - this.ground;
+    return newShot(this.currentView(), altAgl, thumbnail);
+  }
+
   private onAction(code: string): void {
     switch (code) {
       case 'KeyV':
@@ -126,6 +134,9 @@ export class ExploreMode {
         break;
       case 'KeyC':
         this.speedMode = nextSpeedMode(this.speedMode);
+        break;
+      case 'KeyF':
+        this.o.onCaptureKey();
         break;
       case 'KeyG':
         this.hud.toggleGrid();
