@@ -69,7 +69,9 @@ export class ExploreMode {
     o.viewer.scene.screenSpaceCameraController.enableInputs = false;
     this.keyboard = new KeyboardController(o.stage, (code) => this.onAction(code));
     this.hud = new Hud(o.stage);
-    o.viewer.scene.preRender.addEventListener(() => this.frame());
+    // preUpdate runs before Cesium checks camera changes and updates tiles for this frame, so the
+    // new drone pose drives tile selection and camera.changed in the same frame.
+    o.viewer.scene.preUpdate.addEventListener(() => this.frame());
     o.viewer.scene.postRender.addEventListener(() => this.sample());
     window.addEventListener('resize', () => this.layout());
     this.layout();
