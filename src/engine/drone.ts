@@ -110,3 +110,36 @@ export function clampToGround(height: number, groundHeight: number | undefined, 
 export function nextSpeedMode(mode: SpeedMode): SpeedMode {
   return SPEED_ORDER[(SPEED_ORDER.indexOf(mode) + 1) % SPEED_ORDER.length];
 }
+
+/** A ground rise bigger than this under the drone means we flew into a wall, not over a slope. */
+export const MAX_STEP_UP_METERS = 3;
+
+export interface SafeSpot {
+  lon: number;
+  lat: number;
+}
+
+/**
+ * Applies the ground sampled under the drone: small rises lift it, a tall obstacle pushes it
+ * back to the last spot known to be clear (instead of teleporting onto the roof).
+ */
+export function resolveGround(s: DroneState, groundHeight: number | undefined, lastSafe: SafeSpot, stepUp = MAX_STEP_UP_METERS): DroneState {
+  if (groundHeight === undefined) return s;
+  if (groundHeight > s.height + stepUp) return { ...s, lon: lastSafe.lon, lat: lastSafe.lat, vForward: 0, vRight: 0 };
+  const height = clampToGround(s.height, groundHeight);
+  return height === s.height ? s : { ...s, height, vUp: Math.max(0, s.vUp) };
+}
+
+export function isSafeSpot(s: DroneState, groundHeight: number | undefined, stepUp = MAX_STEP_UP_METERS): boolean {
+  return groundHeight !== undefined && groundHeight <= s.height + stepUp;
+}
+
+/** After a teleport with unknown ground, drops the drone to ground + AGL as soon as ground is known. */
+export function settleSpawn(
+  s: DroneState,
+  groundHeight: number | undefined,
+  pendingAgl: number | null,
+): { state: DroneState; pendingAgl: number | null } {
+  if (pendingAgl === null || groundHeight === undefined) return { state: s, pendingAgl };
+  return { state: { ...s, height: groundHeight + pendingAgl, vUp: 0 }, pendingAgl: null };
+}

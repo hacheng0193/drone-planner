@@ -21,26 +21,31 @@ export class TimePanel {
     parent: HTMLElement,
     private readonly onChange: (instant: Date) => void,
     initial: Date,
+    location: { lat: number; lon: number },
   ) {
+    this.lat = location.lat;
+    this.lon = location.lon;
+    this.tz = timeZoneAt(location.lat, location.lon);
     this.local = utcToZoned(initial, this.tz);
     this.dateInput.type = 'date';
     Object.assign(this.slider, { type: 'range', min: '0', max: '1435', step: '5' });
     this.slider.setAttribute('aria-label', '拍攝時刻(當地時間)');
 
+    // Chrome fires change after each typed segment, so ignore half-typed years and keep focus
+    // (the flight controls already ignore keys aimed at inputs).
     this.dateInput.addEventListener('change', () => {
-      if (/^\d{4}-\d{2}-\d{2}$/.test(this.dateInput.value)) {
-        this.local = { ...this.local, date: this.dateInput.value };
-        this.refreshTrack();
-        this.emit();
-      }
-      this.dateInput.blur();
+      const m = /^(\d{4})-\d{2}-\d{2}$/.exec(this.dateInput.value);
+      if (!m || Number(m[1]) < 1900) return;
+      this.local = { ...this.local, date: this.dateInput.value };
+      this.refreshTrack();
+      this.emit();
     });
     this.slider.addEventListener('input', () => {
       this.local = { ...this.local, minutes: Number(this.slider.value) };
       this.emit();
     });
-    // Give keyboard focus back to the flight controls once the drag ends.
-    this.slider.addEventListener('change', () => this.slider.blur());
+    // Give keyboard focus back to the flight controls once a mouse drag ends.
+    this.slider.addEventListener('pointerup', () => this.slider.blur());
 
     const root = el('div', 'timepanel');
     const readout = el('div', 'tp-readout');
@@ -48,6 +53,7 @@ export class TimePanel {
     root.append(this.dateInput, this.slider, readout);
     parent.append(root);
     this.syncInputs();
+    this.refreshTrack();
   }
 
   setLocation(lat: number, lon: number, keep: KeepTime): void {

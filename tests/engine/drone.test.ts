@@ -91,3 +91,40 @@ describe('drone physics', () => {
     expect(nextSpeedMode('sport')).toBe('cine');
   });
 });
+
+import { isSafeSpot, resolveGround, settleSpawn } from '../../src/engine/drone';
+
+describe('ground interaction', () => {
+  const safe = { lon: 121.5, lat: 25.0 };
+
+  it('blocks flying into a building instead of popping onto its roof', () => {
+    const s = { ...initialDrone(121.5001, 25.0, 30), vForward: 10, vRight: 2 };
+    const r = resolveGround(s, 230, safe);
+    expect(r.height).toBe(30);
+    expect([r.lon, r.lat]).toEqual([safe.lon, safe.lat]);
+    expect([r.vForward, r.vRight]).toEqual([0, 0]);
+  });
+
+  it('follows small ground rises and leaves unknown ground alone', () => {
+    const s = initialDrone(121.5001, 25.0, 30);
+    expect(resolveGround(s, 31, safe).height).toBe(31.5);
+    expect(resolveGround(s, 10, safe)).toEqual(s);
+    expect(resolveGround(s, undefined, safe)).toEqual(s);
+  });
+
+  it('only treats known, reachable ground as a safe spot', () => {
+    const s = initialDrone(121.5, 25.0, 30);
+    expect(isSafeSpot(s, 10)).toBe(true);
+    expect(isSafeSpot(s, 200)).toBe(false);
+    expect(isSafeSpot(s, undefined)).toBe(false);
+  });
+
+  it('settles a pending spawn at ground + AGL once ground is known', () => {
+    const s = initialDrone(121.5, 25.0, 9000);
+    expect(settleSpawn(s, undefined, 30)).toEqual({ state: s, pendingAgl: 30 });
+    const r = settleSpawn(s, 3950, 30);
+    expect(r.state.height).toBe(3980);
+    expect(r.pendingAgl).toBeNull();
+    expect(settleSpawn(s, 3950, null).state).toBe(s);
+  });
+});

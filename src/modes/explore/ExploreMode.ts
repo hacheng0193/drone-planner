@@ -1,7 +1,18 @@
 import { Cartesian3, Math as CesiumMath, type Viewer } from 'cesium';
 import { captureFrame } from '../../engine/capture';
 import { aspectRatio, sensorHorizontalFovRad, type OutputAspect } from '../../engine/camera';
-import { adjustGimbal, clampToGround, initialDrone, nextSpeedMode, stepDrone, type DroneState, type SpeedMode } from '../../engine/drone';
+import {
+  adjustGimbal,
+  initialDrone,
+  isSafeSpot,
+  nextSpeedMode,
+  resolveGround,
+  settleSpawn,
+  stepDrone,
+  type DroneState,
+  type SafeSpot,
+  type SpeedMode,
+} from '../../engine/drone';
 import { applyDroneCamera, groundHeightAt, groundHeightMostDetailed } from '../../engine/scene';
 import { sunPosition } from '../../engine/sun';
 import { getLens, getProfile, type DroneProfile, type Lens } from '../../profiles/drones';
@@ -14,8 +25,10 @@ import { Hud, hudModel } from './hud';
 import { combineInputs, keysToInput } from './input';
 import { KeyboardController } from './keyboard';
 
-/** 台北 101 周邊 */
-export const DEFAULT_START = { lat: 25.0339, lon: 121.5645 };
+/** 國父紀念館廣場:開闊地面,正對台北 101 */
+export const DEFAULT_START = { lat: 25.04, lon: 121.5602 };
+/** Held while ground is still unknown after a teleport; above any terrain on Earth. */
+const SAFE_WAIT_HEIGHT = 9000;
 const START_AGL = 30;
 const GROUND_SAMPLE_MS = 100;
 
@@ -35,6 +48,8 @@ export class ExploreMode {
   private drone: DroneState = initialDrone(DEFAULT_START.lon, DEFAULT_START.lat, 500);
   private takeoff: { lon: number; lat: number; groundHeight: number | null } = { ...DEFAULT_START, groundHeight: null };
   private ground: number | undefined;
+  private lastSafe: SafeSpot = { ...DEFAULT_START };
+  private pendingAgl: number | null = null;
   private lensIndex = 0;
   private aspect: OutputAspect = '16:9';
   private speedMode: SpeedMode = 'normal';
@@ -72,6 +87,8 @@ export class ExploreMode {
     this.drone = initialDrone(v.lon, v.lat, v.height, v.heading, v.pitch);
     this.takeoff = { lon: v.lon, lat: v.lat, groundHeight: null };
     this.ground = undefined;
+    this.lastSafe = { lon: v.lon, lat: v.lat };
+    this.pendingAgl = null;
     this.lensIndex = v.lensIndex;
     this.aspect = v.aspect;
     this.layout();
@@ -88,10 +105,13 @@ export class ExploreMode {
         orientation: { heading: 0, pitch: -CesiumMath.PI_OVER_TWO, roll: 0 },
       });
       const ground = await groundHeightMostDetailed(this.o.viewer, lon, lat);
-      if (ground === undefined) this.o.onNotice('無法取得此處地面高度,暫以海平面計算,請留意高度顯示');
-      this.drone = initialDrone(lon, lat, (ground ?? 0) + START_AGL, this.drone.heading);
+      // Unknown ground: wait high up (never inside a mountain) and drop down once it is sampled.
+      this.drone = initialDrone(lon, lat, ground === undefined ? SAFE_WAIT_HEIGHT : ground + START_AGL, this.drone.heading);
+      this.pendingAgl = ground === undefined ? START_AGL : null;
+      if (ground === undefined) this.o.onNotice('地面高度載入中,無人機會在取得高度後自動降到離地 30 m');
       this.takeoff = { lon, lat, groundHeight: ground ?? null };
       this.ground = ground;
+      this.lastSafe = { lon, lat };
       this.o.onLocationChange(lat, lon, 'wallTime');
     } finally {
       this.busy = false;
@@ -159,11 +179,9 @@ export class ExploreMode {
     let next = stepDrone(this.drone, input, dt, this.speedMode, range);
     const wheel = this.keyboard.consumeWheelDegrees();
     if (wheel !== 0) next = adjustGimbal(next, wheel, range);
-    const clamped = clampToGround(next.height, this.ground);
-    if (clamped !== next.height) next = { ...next, height: clamped, vUp: Math.max(0, next.vUp) };
-    this.drone = next;
+    this.drone = resolveGround(next, this.ground, this.lastSafe);
 
-    applyDroneCamera(this.o.viewer, next, sensorHorizontalFovRad(this.lens.focal35));
+    applyDroneCamera(this.o.viewer, this.drone, sensorHorizontalFovRad(this.lens.focal35));
     this.o.onViewChange(this.currentView());
   }
 
@@ -174,7 +192,12 @@ export class ExploreMode {
     if (now - this.lastSample < GROUND_SAMPLE_MS) return;
     this.lastSample = now;
     this.ground = groundHeightAt(this.o.viewer, this.drone.lon, this.drone.lat);
+    const settled = settleSpawn(this.drone, this.ground, this.pendingAgl);
+    this.drone = settled.state;
+    this.pendingAgl = settled.pendingAgl;
     if (this.takeoff.groundHeight === null && this.ground !== undefined) this.takeoff.groundHeight = this.ground;
+    // Only positions whose ground was actually sampled can serve as a fallback when blocked.
+    if (isSafeSpot(this.drone, this.ground)) this.lastSafe = { lon: this.drone.lon, lat: this.drone.lat };
     this.hud.update(
       hudModel({
         drone: this.drone,

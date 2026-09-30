@@ -11,6 +11,11 @@ export class KeyboardController {
   private wheelDeg = 0;
 
   private readonly onKeyDown = (e: KeyboardEvent) => {
+    // macOS never delivers keyup for keys released while Cmd is held, so drop them all now.
+    if (e.code === 'MetaLeft' || e.code === 'MetaRight') {
+      this.pressed.clear();
+      return;
+    }
     if (e.isComposing || isTypingTarget(e.target as TypingTargetLike | null)) return;
     if (e.metaKey || e.ctrlKey || e.altKey) return;
     if (MOVEMENT_CODES.has(e.code)) {

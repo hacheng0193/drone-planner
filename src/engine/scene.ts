@@ -60,14 +60,19 @@ export function groundHeightAt(viewer: Viewer, lon: number, lat: number): number
 
 /** Loads the most detailed data at a spot (e.g. after teleporting) and returns its ground height. */
 export async function groundHeightMostDetailed(viewer: Viewer, lon: number, lat: number, timeoutMs = 15000): Promise<number | undefined> {
+  // Never rejects: tileset errors or terrain that is still loading just mean "unknown".
   const query = async (): Promise<number | undefined> => {
-    if (viewer.scene.sampleHeightSupported) {
-      const [r] = await viewer.scene.sampleHeightMostDetailed([Cartographic.fromDegrees(lon, lat)]);
-      if (r && Number.isFinite(r.height)) return r.height;
-    }
-    if (viewer.scene.globe.show) {
-      const [t] = await sampleTerrainMostDetailed(viewer.terrainProvider, [Cartographic.fromDegrees(lon, lat)]);
-      if (t && Number.isFinite(t.height)) return t.height;
+    try {
+      if (viewer.scene.sampleHeightSupported) {
+        const [r] = await viewer.scene.sampleHeightMostDetailed([Cartographic.fromDegrees(lon, lat)]);
+        if (r && Number.isFinite(r.height)) return r.height;
+      }
+      if (viewer.scene.globe.show && viewer.terrainProvider.availability) {
+        const [t] = await sampleTerrainMostDetailed(viewer.terrainProvider, [Cartographic.fromDegrees(lon, lat)]);
+        if (t && Number.isFinite(t.height)) return t.height;
+      }
+    } catch (e) {
+      console.warn('[scene] ground sampling failed', e);
     }
     return undefined;
   };

@@ -2,7 +2,7 @@ import 'cesium/Build/Cesium/Widgets/widgets.css';
 import './styles.css';
 import { createViewer, setSceneTime } from './engine/scene';
 import { hasWebGL2 } from './engine/support';
-import { ExploreMode } from './modes/explore/ExploreMode';
+import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
 import { DRONE_PROFILES } from './profiles/drones';
 import { GoogleSource } from './sources/googleSource';
 import { OsmSource } from './sources/osmSource';
@@ -17,7 +17,7 @@ import { SearchBar } from './ui/searchBar';
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
 import { TopBar } from './ui/topbar';
-import { debounce } from './util/debounce';
+import { throttle } from './util/throttle';
 import { el } from './util/dom';
 
 const env = {
@@ -55,7 +55,6 @@ async function main(): Promise<void> {
 
   const projects = new LocalProjectStore(window.localStorage);
   const store = new AppStore(await loadOrCreateProject(projects), projects, (e) => toast(describeSaveError(e), 'warn', 10000));
-  window.addEventListener('pagehide', () => void store.flush());
 
   const initialView = decodeViewHash(location.hash) ?? store.get().lastView;
   if (initialView && DRONE_PROFILES.some((p) => p.id === initialView.profileId)) store.setDroneProfile(initialView.profileId);
@@ -77,12 +76,21 @@ async function main(): Promise<void> {
       store.setDateTime(instant);
     },
     initialView ? new Date(initialView.time) : new Date(store.get().dateTime),
+    initialView ?? DEFAULT_START,
   );
 
-  const syncView = debounce((v: ViewState) => {
-    history.replaceState(null, '', encodeViewHash(v));
-    store.setLastView(v);
-  }, 1000);
+  // The hash is cheap to update while flying; the stored lastView (which re-saves the whole
+  // project) is written only when leaving the page.
+  const syncView = throttle((v: ViewState) => history.replaceState(null, '', encodeViewHash(v)), 1000);
+  const persistView = () => {
+    syncView.flush();
+    store.setLastView(explore.currentView());
+    void store.flush();
+  };
+  window.addEventListener('pagehide', persistView);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) persistView();
+  });
 
   const capture = async () => {
     try {
