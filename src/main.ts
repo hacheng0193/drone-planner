@@ -16,6 +16,7 @@ import { loadOrCreateProject } from './state/bootstrap';
 import type { Shot, ViewState } from './state/project';
 import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
+import { readFlag, resolveStorage, writeFlag } from './storage/safeStorage';
 import { Filmstrip } from './ui/filmstrip';
 import { Minimap } from './ui/minimap/Minimap';
 import { createGoogleIonTiles } from './ui/minimap/googleIonTiles';
@@ -62,6 +63,8 @@ function describeUnavailable(failures: Record<string, string>): string {
     .join(';');
 }
 
+const SHADOWS_KEY = 'dp:shadows';
+
 async function main(): Promise<void> {
   // Initialize Vercel Web Analytics
   inject();
@@ -72,18 +75,23 @@ async function main(): Promise<void> {
   }
   const stage = document.getElementById('stage')!;
   const ui = document.getElementById('ui')!;
+  // Site storage can be blocked (privacy settings); fall back to memory instead of failing to start.
+  const { storage, persistent } = resolveStorage(() => window.localStorage);
+  if (!persistent) toast('瀏覽器封鎖了網站儲存空間:收藏與設定只會保留到關閉分頁為止', 'warn', 10000);
+
   const viewer = createViewer(stage);
+  viewer.shadows = readFlag(storage, SHADOWS_KEY, true);
   if (import.meta.env.DEV) (window as unknown as { __viewer: unknown }).__viewer = viewer;
   let loaded: Awaited<ReturnType<typeof loadBestSource>>;
   try {
-    loaded = await loadBestSource(viewer, buildSources(readPreferredSource(window.localStorage)), (m) => toast(m, 'warn', 10000));
+    loaded = await loadBestSource(viewer, buildSources(readPreferredSource(storage)), (m) => toast(m, 'warn', 10000));
   } catch (e) {
     const failures = e instanceof NoSceneSourceError ? e.failures : {};
     showFatal('無法載入 3D 場景', `${describeUnavailable(failures)}。請依 README 設定 .env.local 並重新啟動開發伺服器。`);
     return;
   }
 
-  const projects = new LocalProjectStore(window.localStorage);
+  const projects = new LocalProjectStore(storage);
   const store = new AppStore(await loadOrCreateProject(projects), projects, (e) => toast(describeSaveError(e), 'warn', 10000));
 
   // Google Maps content may not be stored (Map Tiles / Cesium Appendix B-2): with a Google source,
@@ -101,7 +109,7 @@ async function main(): Promise<void> {
   topbar.setSources(
     sourceStatuses(SOURCE_DESCRIPTORS, loaded.source.id, loaded.failures),
     (id) => {
-      writePreferredSource(window.localStorage, id);
+      writePreferredSource(storage, id);
       persistView();
       location.reload();
     },
@@ -121,7 +129,13 @@ async function main(): Promise<void> {
     },
     initialView ? new Date(initialView.time) : new Date(store.get().dateTime),
     initialView ?? DEFAULT_START,
-    { enabled: viewer.shadows, onChange: (enabled) => { viewer.shadows = enabled; } },
+    {
+      enabled: viewer.shadows,
+      onChange: (enabled) => {
+        viewer.shadows = enabled;
+        writeFlag(storage, SHADOWS_KEY, enabled);
+      },
+    },
   );
 
   // The hash is cheap to update while flying; the stored lastView (which re-saves the whole
