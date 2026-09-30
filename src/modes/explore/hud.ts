@@ -1,0 +1,106 @@
+import { SPEED_MODE_LABELS, type DroneState, type SpeedMode } from '../../engine/drone';
+import { horizontalDistance, normalizeDeg360 } from '../../engine/geo';
+import type { SunPosition } from '../../engine/sun';
+import { el } from '../../util/dom';
+
+export interface HudInput {
+  drone: DroneState;
+  takeoff: { lon: number; lat: number; groundHeight: number | null };
+  ground: number | undefined;
+  sun: SunPosition;
+  maxAgl: number;
+  speedMode: SpeedMode;
+}
+
+export interface HudModel {
+  heightText: string;
+  aglText: string;
+  distanceText: string;
+  speedText: string;
+  gimbalText: string;
+  modeText: string;
+  headingDeg: number;
+  overLimit: boolean;
+  /** Sun bearing relative to where the camera faces, in [-180, 180). */
+  sunRelativeDeg: number;
+  sunBelowHorizon: boolean;
+}
+
+const signedAngle = (deg: number) => normalizeDeg360(deg + 180) - 180;
+
+export function hudModel(i: HudInput): HudModel {
+  const h = i.takeoff.groundHeight === null ? null : i.drone.height - i.takeoff.groundHeight;
+  const agl = i.ground === undefined ? null : i.drone.height - i.ground;
+  const limitBasis = agl ?? h;
+  const dist = horizontalDistance(i.takeoff, i.drone);
+  return {
+    heightText: h === null ? 'H --' : `H ${Math.round(h)} m`,
+    aglText: agl === null ? 'AGL --' : `AGL ${Math.round(agl)} m`,
+    distanceText: `D ${dist >= 1000 ? `${(dist / 1000).toFixed(2)} km` : `${Math.round(dist)} m`}`,
+    speedText: `${Math.hypot(i.drone.vForward, i.drone.vRight).toFixed(1)} m/s`,
+    gimbalText: `雲台 ${Math.round(i.drone.gimbalPitch)}°`,
+    modeText: SPEED_MODE_LABELS[i.speedMode],
+    headingDeg: i.drone.heading,
+    overLimit: limitBasis !== null && limitBasis > i.maxAgl,
+    sunRelativeDeg: signedAngle(i.sun.azimuthDeg - i.drone.heading),
+    sunBelowHorizon: i.sun.altitudeDeg < 0,
+  };
+}
+
+const HINT = 'W/S 升降 · A/D 轉向 · 方向鍵 前後左右 · Q/E 或滾輪 雲台 · F 收藏 · G 格線 · V 比例 · C 速度 · L 鏡頭';
+
+const COMPASS_SVG = `<svg class="hud-compass" viewBox="-50 -50 100 100" aria-hidden="true">
+  <circle class="ring" r="44"></circle>
+  <g class="north"><text y="-31" text-anchor="middle" dominant-baseline="middle">N</text></g>
+  <g class="sun"><circle cy="-38" r="6"></circle></g>
+  <polygon class="me" points="0,-14 8,8 0,3 -8,8"></polygon>
+</svg>`;
+
+export class Hud {
+  private readonly root = el('div', 'hud');
+  private readonly mode = el('div', 'mode');
+  private readonly alt = el('div', 'alt');
+  private readonly agl = el('div', 'alt');
+  private readonly dist = el('div');
+  private readonly speed = el('div');
+  private readonly gimbal = el('div');
+  private readonly north: SVGGElement;
+  private readonly sun: SVGGElement;
+
+  constructor(stage: HTMLElement) {
+    const stats = el('div', 'hud-stats');
+    stats.append(this.mode, this.alt, this.agl, this.dist, this.speed, this.gimbal, el('div', 'hud-warn', '⚠ 超過限高(僅提醒)'));
+
+    const grid = el('div', 'hud-grid');
+    grid.innerHTML = '<i style="left:33.333%"></i><i style="left:66.666%"></i><b style="top:33.333%"></b><b style="top:66.666%"></b>';
+
+    const compassHost = el('div');
+    compassHost.innerHTML = COMPASS_SVG;
+    const svg = compassHost.firstElementChild as SVGSVGElement;
+    this.north = svg.querySelector<SVGGElement>('.north')!;
+    this.sun = svg.querySelector<SVGGElement>('.sun')!;
+
+    const hint = el('div', 'hud-hint', HINT);
+    setTimeout(() => hint.classList.add('hidden'), 8000);
+
+    this.root.append(grid, stats, svg, hint);
+    stage.append(this.root);
+  }
+
+  update(m: HudModel): void {
+    this.mode.textContent = m.modeText;
+    this.alt.textContent = m.heightText;
+    this.agl.textContent = m.aglText;
+    this.dist.textContent = m.distanceText;
+    this.speed.textContent = m.speedText;
+    this.gimbal.textContent = m.gimbalText;
+    this.root.classList.toggle('over', m.overLimit);
+    this.north.setAttribute('transform', `rotate(${(-m.headingDeg).toFixed(1)})`);
+    this.sun.setAttribute('transform', `rotate(${m.sunRelativeDeg.toFixed(1)})`);
+    this.sun.classList.toggle('below', m.sunBelowHorizon);
+  }
+
+  toggleGrid(): void {
+    this.root.classList.toggle('grid');
+  }
+}

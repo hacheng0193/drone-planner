@@ -2,12 +2,14 @@ import { Cartesian3, Math as CesiumMath, type Viewer } from 'cesium';
 import { aspectRatio, sensorHorizontalFovRad, type OutputAspect } from '../../engine/camera';
 import { adjustGimbal, clampToGround, initialDrone, nextSpeedMode, stepDrone, type DroneState, type SpeedMode } from '../../engine/drone';
 import { applyDroneCamera, groundHeightAt, groundHeightMostDetailed } from '../../engine/scene';
+import { sunPosition } from '../../engine/sun';
 import { getLens, getProfile, type DroneProfile, type Lens } from '../../profiles/drones';
 import type { AppStore } from '../../state/appStore';
 import type { ViewState } from '../../state/project';
 import { stageRect } from '../../ui/layout';
 import type { KeepTime } from '../../ui/timePanel';
 import { pollGamepadInput } from './gamepad';
+import { Hud, hudModel } from './hud';
 import { combineInputs, keysToInput } from './input';
 import { KeyboardController } from './keyboard';
 
@@ -38,10 +40,12 @@ export class ExploreMode {
   private lastFrame = performance.now();
   private lastSample = 0;
   private readonly keyboard: KeyboardController;
+  private readonly hud: Hud;
 
   constructor(private readonly o: ExploreOptions) {
     o.viewer.scene.screenSpaceCameraController.enableInputs = false;
     this.keyboard = new KeyboardController(o.stage, (code) => this.onAction(code));
+    this.hud = new Hud(o.stage);
     o.viewer.scene.preRender.addEventListener(() => this.frame());
     o.viewer.scene.postRender.addEventListener(() => this.sample());
     window.addEventListener('resize', () => this.layout());
@@ -123,6 +127,9 @@ export class ExploreMode {
       case 'KeyC':
         this.speedMode = nextSpeedMode(this.speedMode);
         break;
+      case 'KeyG':
+        this.hud.toggleGrid();
+        break;
       case 'KeyL':
         this.lensIndex = (this.lensIndex + 1) % this.profile.lenses.length;
         this.emitStatus();
@@ -157,6 +164,16 @@ export class ExploreMode {
     this.lastSample = now;
     this.ground = groundHeightAt(this.o.viewer, this.drone.lon, this.drone.lat);
     if (this.takeoff.groundHeight === null && this.ground !== undefined) this.takeoff.groundHeight = this.ground;
+    this.hud.update(
+      hudModel({
+        drone: this.drone,
+        takeoff: this.takeoff,
+        ground: this.ground,
+        sun: sunPosition(this.o.getInstant(), this.drone.lat, this.drone.lon),
+        maxAgl: this.profile.maxAglMeters,
+        speedMode: this.speedMode,
+      }),
+    );
   }
 
   private layout(): void {

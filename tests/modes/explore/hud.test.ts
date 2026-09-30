@@ -1,0 +1,64 @@
+import { describe, expect, it } from 'vitest';
+import { initialDrone } from '../../../src/engine/drone';
+import { offsetLonLat } from '../../../src/engine/geo';
+import { hudModel, type HudInput } from '../../../src/modes/explore/hud';
+
+const base = (): HudInput => ({
+  drone: initialDrone(121.5645, 25.0339, 130),
+  takeoff: { lon: 121.5645, lat: 25.0339, groundHeight: 10 },
+  ground: 10,
+  sun: { azimuthDeg: 90, altitudeDeg: 30 },
+  maxAgl: 120,
+  speedMode: 'normal',
+});
+
+describe('hudModel', () => {
+  it('shows height above takeoff and above ground', () => {
+    const m = hudModel(base());
+    expect(m.heightText).toBe('H 120 m');
+    expect(m.aglText).toBe('AGL 120 m');
+    expect(m.overLimit).toBe(false);
+    expect(m.modeText).toBe('N 一般');
+  });
+
+  it('warns above the limit', () => {
+    const i = base();
+    i.drone = { ...i.drone, height: 131 };
+    expect(hudModel(i).overLimit).toBe(true);
+  });
+
+  it('shows -- when ground is unknown and falls back to H for the limit', () => {
+    const i = base();
+    i.drone = { ...i.drone, height: 131 };
+    i.ground = undefined;
+    const m = hudModel(i);
+    expect(m.aglText).toBe('AGL --');
+    expect(m.overLimit).toBe(true);
+
+    i.takeoff = { ...i.takeoff, groundHeight: null };
+    const unknown = hudModel(i);
+    expect(unknown.heightText).toBe('H --');
+    expect(unknown.overLimit).toBe(false);
+  });
+
+  it('formats distance from takeoff', () => {
+    const i = base();
+    const far = offsetLonLat(121.5645, 25.0339, 0, 1500);
+    i.drone = { ...i.drone, ...far };
+    expect(hudModel(i).distanceText).toBe('D 1.50 km');
+    const near = offsetLonLat(121.5645, 25.0339, 250, 0);
+    i.drone = { ...i.drone, ...near };
+    expect(hudModel(i).distanceText).toBe('D 250 m');
+  });
+
+  it('gives the sun direction relative to the camera heading', () => {
+    const i = base();
+    i.drone = { ...i.drone, heading: 350 };
+    i.sun = { azimuthDeg: 10, altitudeDeg: -1 };
+    expect(hudModel(i).sunRelativeDeg).toBeCloseTo(20, 9);
+    expect(hudModel(i).sunBelowHorizon).toBe(true);
+    i.drone = { ...i.drone, heading: 10 };
+    i.sun = { azimuthDeg: 350, altitudeDeg: 10 };
+    expect(hudModel(i).sunRelativeDeg).toBeCloseTo(-20, 9);
+  });
+});
