@@ -56,3 +56,4 @@ button, input, select { font: inherit; color: inherit; }
 .hud-grid b { position: absolute; left: 0; right: 0; height: 1px; background: rgba(255, 255, 255, 0.35); }
 .hud-hint { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); padding: 4px 10px; border-radius: 12px; font-size: 12px; white-space: nowrap; color: rgba(255, 255, 255, 0.85); background: rgba(0, 0, 0, 0.35); transition: opacity 1s; }
 .hud-hint.hidden { opacity: 0; }
+.search input { width: 100%; box-sizing: border-box; }

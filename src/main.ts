@@ -12,6 +12,7 @@ import { loadOrCreateProject } from './state/bootstrap';
 import type { ViewState } from './state/project';
 import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
+import { SearchBar } from './ui/searchBar';
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
 import { TopBar } from './ui/topbar';
@@ -91,6 +92,11 @@ async function main(): Promise<void> {
     onLocationChange: (lat, lon, keep) => timePanel.setLocation(lat, lon, keep),
     onStatus: ({ lensLabel, aspect }) => topbar.setLens(`${lensLabel} · ${aspect}`),
     onNotice: (m) => toast(m, 'warn', 6000),
+  });
+
+  new SearchBar(topbar.searchSlot, env.googleKey, async (r) => {
+    await explore.teleport(r.lat, r.lon);
+    toast(`已前往:${r.label}`);
   });
 
   await explore.start(initialView);
