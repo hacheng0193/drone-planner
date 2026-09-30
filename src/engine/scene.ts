@@ -1,4 +1,4 @@
-import { ShadowMode, Viewer } from 'cesium';
+import { JulianDate, ShadowMode, Viewer } from 'cesium';
 
 export function createViewer(container: HTMLElement): Viewer {
   const viewer = new Viewer(container, {
@@ -23,4 +23,9 @@ export function createViewer(container: HTMLElement): Viewer {
   viewer.clock.shouldAnimate = false;
   viewer.scene.postProcessStages.fxaa.enabled = true;
   return viewer;
+}
+
+/** Cesium's default SunLight follows the clock, so this drives lighting and shadows. */
+export function setSceneTime(viewer: Viewer, instant: Date): void {
+  viewer.clock.currentTime = JulianDate.fromDate(instant);
 }
