@@ -116,7 +116,10 @@ export class TimePanel {
   private emit(): void {
     const instant = this.getInstant();
     const s = sunPosition(instant, this.lat, this.lon);
-    this.clock.textContent = `${this.local.date} ${formatMinutes(this.local.minutes)}(${this.tz})`;
+    // Show the wall time of the actual instant: inside a DST gap (e.g. 02:30 on spring-forward
+    // day) the chosen slider time does not exist and resolves to 01:30 or 03:30.
+    const shown = utcToZoned(instant, this.tz);
+    this.clock.textContent = `${shown.date} ${formatMinutes(shown.minutes)}(${this.tz})`;
     this.sun.textContent = `☀ 方位 ${Math.round(s.azimuthDeg)}° · 高度 ${Math.round(s.altitudeDeg)}° · ${PHASE_LABELS[lightPhase(s.altitudeDeg)]}`;
     this.onChange(instant);
   }

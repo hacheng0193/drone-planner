@@ -57,3 +57,17 @@ describe('TimePanel', () => {
     expect(document.activeElement).toBe(date);
   });
 });
+
+describe('TimePanel in a DST gap', () => {
+  it('shows the real local time instead of a wall time that does not exist', () => {
+    const parent = document.createElement('div');
+    const p = new TimePanel(parent, vi.fn(), new Date('2026-03-08T17:00:00Z'), { lat: 40.71, lon: -74.0 });
+    const slider = parent.querySelector<HTMLInputElement>('.tp-slider')!;
+    slider.value = '150'; // 02:30 is skipped in New York on 2026-03-08
+    slider.dispatchEvent(new Event('input'));
+    const clock = parent.querySelector('.tp-clock')!.textContent!;
+    expect(clock).not.toContain('02:30');
+    expect(clock).toMatch(/0[13]:30/);
+    expect(p.getInstant().toISOString()).toMatch(/^2026-03-08T0[67]:30/);
+  });
+});
