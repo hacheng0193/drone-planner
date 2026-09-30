@@ -1,0 +1,77 @@
+import { StorageFullError, type ProjectStore } from '../storage/ProjectStore';
+import { debounce, type Debounced } from '../util/debounce';
+import type { Project, Shot, ViewState } from './project';
+
+type Listener = (project: Project) => void;
+
+/** Single source of truth for the open project; every change is auto-saved after a short delay. */
+export class AppStore {
+  private project: Project;
+  private readonly listeners = new Set<Listener>();
+  private readonly scheduleSave: Debounced<[]>;
+
+  constructor(
+    initial: Project,
+    private readonly persist: ProjectStore,
+    private readonly onSaveError: (e: unknown) => void,
+    saveDelayMs = 500,
+  ) {
+    this.project = initial;
+    this.scheduleSave = debounce(() => void this.saveNow(), saveDelayMs);
+  }
+
+  get(): Project {
+    return this.project;
+  }
+
+  subscribe(listener: Listener): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  addShot(shot: Shot): void {
+    this.update((p) => ({ ...p, shots: [...p.shots, shot] }));
+  }
+
+  removeShot(id: string): void {
+    this.update((p) => ({ ...p, shots: p.shots.filter((s) => s.id !== id) }));
+  }
+
+  setDateTime(instant: Date): void {
+    this.update((p) => ({ ...p, dateTime: instant.toISOString() }));
+  }
+
+  setDroneProfile(id: string): void {
+    this.update((p) => ({ ...p, droneProfileId: id }));
+  }
+
+  setLastView(view: ViewState): void {
+    this.update((p) => ({ ...p, lastView: view }));
+  }
+
+  async flush(): Promise<void> {
+    this.scheduleSave.cancel();
+    await this.saveNow();
+  }
+
+  private update(change: (p: Project) => Project): void {
+    this.project = { ...change(this.project), updatedAt: new Date().toISOString() };
+    for (const listener of this.listeners) listener(this.project);
+    this.scheduleSave();
+  }
+
+  private async saveNow(): Promise<void> {
+    try {
+      await this.persist.save(this.project);
+    } catch (e) {
+      this.onSaveError(e);
+    }
+  }
+}
+
+export function describeSaveError(e: unknown): string {
+  if (e instanceof StorageFullError) return '本機儲存空間已滿,最新變更未儲存。請刪除部分收藏畫面。';
+  return `儲存失敗:${e instanceof Error ? e.message : String(e)}`;
+}
