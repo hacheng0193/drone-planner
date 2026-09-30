@@ -1,0 +1,177 @@
+import { Cartesian3, Math as CesiumMath, type Viewer } from 'cesium';
+import { aspectRatio, sensorHorizontalFovRad, type OutputAspect } from '../../engine/camera';
+import { adjustGimbal, clampToGround, initialDrone, nextSpeedMode, stepDrone, type DroneState, type SpeedMode } from '../../engine/drone';
+import { applyDroneCamera, groundHeightAt, groundHeightMostDetailed } from '../../engine/scene';
+import { getLens, getProfile, type DroneProfile, type Lens } from '../../profiles/drones';
+import type { AppStore } from '../../state/appStore';
+import type { ViewState } from '../../state/project';
+import { stageRect } from '../../ui/layout';
+import type { KeepTime } from '../../ui/timePanel';
+import { pollGamepadInput } from './gamepad';
+import { combineInputs, keysToInput } from './input';
+import { KeyboardController } from './keyboard';
+
+/** 台北 101 周邊 */
+export const DEFAULT_START = { lat: 25.0339, lon: 121.5645 };
+const START_AGL = 30;
+const GROUND_SAMPLE_MS = 100;
+
+export interface ExploreOptions {
+  viewer: Viewer;
+  stage: HTMLElement;
+  store: AppStore;
+  getInstant(): Date;
+  onViewChange(view: ViewState): void;
+  onLocationChange(lat: number, lon: number, keep: KeepTime): void;
+  onStatus(status: { lensLabel: string; aspect: OutputAspect }): void;
+  onNotice(message: string): void;
+}
+
+export class ExploreMode {
+  private drone: DroneState = initialDrone(DEFAULT_START.lon, DEFAULT_START.lat, 500);
+  private takeoff: { lon: number; lat: number; groundHeight: number | null } = { ...DEFAULT_START, groundHeight: null };
+  private ground: number | undefined;
+  private lensIndex = 0;
+  private aspect: OutputAspect = '16:9';
+  private speedMode: SpeedMode = 'normal';
+  private busy = false;
+  private lastFrame = performance.now();
+  private lastSample = 0;
+  private readonly keyboard: KeyboardController;
+
+  constructor(private readonly o: ExploreOptions) {
+    o.viewer.scene.screenSpaceCameraController.enableInputs = false;
+    this.keyboard = new KeyboardController(o.stage, (code) => this.onAction(code));
+    o.viewer.scene.preRender.addEventListener(() => this.frame());
+    o.viewer.scene.postRender.addEventListener(() => this.sample());
+    window.addEventListener('resize', () => this.layout());
+    this.layout();
+    this.emitStatus();
+  }
+
+  private get profile(): DroneProfile {
+    return getProfile(this.o.store.get().droneProfileId);
+  }
+
+  private get lens(): Lens {
+    return getLens(this.profile, this.lensIndex);
+  }
+
+  async start(view: ViewState | null): Promise<void> {
+    if (view) this.applyView(view);
+    else await this.teleport(DEFAULT_START.lat, DEFAULT_START.lon);
+  }
+
+  applyView(v: ViewState): void {
+    this.drone = initialDrone(v.lon, v.lat, v.height, v.heading, v.pitch);
+    this.takeoff = { lon: v.lon, lat: v.lat, groundHeight: null };
+    this.ground = undefined;
+    this.lensIndex = v.lensIndex;
+    this.aspect = v.aspect;
+    this.layout();
+    this.emitStatus();
+    this.o.onLocationChange(v.lat, v.lon, 'instant');
+  }
+
+  /** Jumps to a new place and hovers START_AGL above the real ground there (works on mountains too). */
+  async teleport(lat: number, lon: number): Promise<void> {
+    this.busy = true;
+    try {
+      this.o.viewer.camera.setView({
+        destination: Cartesian3.fromDegrees(lon, lat, 10000),
+        orientation: { heading: 0, pitch: -CesiumMath.PI_OVER_TWO, roll: 0 },
+      });
+      const ground = await groundHeightMostDetailed(this.o.viewer, lon, lat);
+      if (ground === undefined) this.o.onNotice('無法取得此處地面高度,暫以海平面計算,請留意高度顯示');
+      this.drone = initialDrone(lon, lat, (ground ?? 0) + START_AGL, this.drone.heading);
+      this.takeoff = { lon, lat, groundHeight: ground ?? null };
+      this.ground = ground;
+      this.o.onLocationChange(lat, lon, 'wallTime');
+    } finally {
+      this.busy = false;
+      this.lastFrame = performance.now();
+    }
+  }
+
+  resetLens(): void {
+    this.lensIndex = 0;
+    this.emitStatus();
+  }
+
+  currentView(): ViewState {
+    const d = this.drone;
+    return {
+      lat: d.lat,
+      lon: d.lon,
+      height: d.height,
+      heading: d.heading,
+      pitch: d.gimbalPitch,
+      time: this.o.getInstant().toISOString(),
+      profileId: this.profile.id,
+      lensIndex: this.lensIndex,
+      aspect: this.aspect,
+    };
+  }
+
+  private onAction(code: string): void {
+    switch (code) {
+      case 'KeyV':
+        this.aspect = this.aspect === '16:9' ? '4:3' : '16:9';
+        this.layout();
+        this.emitStatus();
+        break;
+      case 'KeyC':
+        this.speedMode = nextSpeedMode(this.speedMode);
+        break;
+      case 'KeyL':
+        this.lensIndex = (this.lensIndex + 1) % this.profile.lenses.length;
+        this.emitStatus();
+        break;
+    }
+  }
+
+  private frame(): void {
+    const now = performance.now();
+    const dt = (now - this.lastFrame) / 1000;
+    this.lastFrame = now;
+    if (this.busy) return;
+
+    const range = this.profile.gimbalPitchRange;
+    const input = combineInputs(keysToInput(this.keyboard.pressed), pollGamepadInput());
+    let next = stepDrone(this.drone, input, dt, this.speedMode, range);
+    const wheel = this.keyboard.consumeWheelDegrees();
+    if (wheel !== 0) next = adjustGimbal(next, wheel, range);
+    const clamped = clampToGround(next.height, this.ground);
+    if (clamped !== next.height) next = { ...next, height: clamped, vUp: Math.max(0, next.vUp) };
+    this.drone = next;
+
+    applyDroneCamera(this.o.viewer, next, sensorHorizontalFovRad(this.lens.focal35));
+    this.o.onViewChange(this.currentView());
+  }
+
+  /** Runs after render (picking inside preRender is unsafe), throttled. */
+  private sample(): void {
+    if (this.busy) return;
+    const now = performance.now();
+    if (now - this.lastSample < GROUND_SAMPLE_MS) return;
+    this.lastSample = now;
+    this.ground = groundHeightAt(this.o.viewer, this.drone.lon, this.drone.lat);
+    if (this.takeoff.groundHeight === null && this.ground !== undefined) this.takeoff.groundHeight = this.ground;
+  }
+
+  private layout(): void {
+    const r = stageRect(window.innerWidth, window.innerHeight, aspectRatio(this.aspect));
+    Object.assign(this.o.stage.style, {
+      left: `${r.left}px`,
+      top: `${r.top}px`,
+      width: `${r.width}px`,
+      height: `${r.height}px`,
+      right: 'auto',
+      bottom: 'auto',
+    });
+  }
+
+  private emitStatus(): void {
+    this.o.onStatus({ lensLabel: this.lens.label, aspect: this.aspect });
+  }
+}

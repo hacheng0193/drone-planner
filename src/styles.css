@@ -30,3 +30,11 @@ button, input, select { font: inherit; color: inherit; }
 .tp-slider::-moz-range-thumb { width: 6px; height: 22px; border-radius: 3px; background: #fff; border: 2px solid #000; cursor: pointer; }
 .tp-readout { grid-column: 1 / -1; display: flex; gap: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .tp-clock { color: var(--fg); }
+.topbar { position: absolute; top: 0; left: 0; right: 0; height: 52px; box-sizing: border-box; display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #0b0d10; border-bottom: 1px solid var(--border); }
+.topbar .brand { font-weight: 600; margin-right: 6px; white-space: nowrap; }
+.topbar .search-slot { flex: 1; min-width: 0; max-width: 420px; }
+.topbar select, .topbar button, .topbar input { background: #151a21; border: 1px solid var(--border); border-radius: 6px; padding: 6px 10px; }
+.topbar button { cursor: pointer; }
+.topbar .lens { color: var(--muted); white-space: nowrap; }
+.topbar .spacer { flex: 1; }
+.topbar .info { color: var(--muted); cursor: help; white-space: nowrap; }

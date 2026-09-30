@@ -1,16 +1,21 @@
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import './styles.css';
-import { Cartesian3, Math as CesiumMath } from 'cesium';
 import { createViewer, setSceneTime } from './engine/scene';
 import { hasWebGL2 } from './engine/support';
+import { ExploreMode } from './modes/explore/ExploreMode';
+import { DRONE_PROFILES } from './profiles/drones';
 import { GoogleSource } from './sources/googleSource';
 import { OsmSource } from './sources/osmSource';
 import { loadBestSource, type SceneSource } from './sources/SceneSource';
 import { AppStore, describeSaveError } from './state/appStore';
 import { loadOrCreateProject } from './state/bootstrap';
+import type { ViewState } from './state/project';
+import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
+import { TopBar } from './ui/topbar';
+import { debounce } from './util/debounce';
 import { el } from './util/dom';
 
 const env = {
@@ -50,6 +55,13 @@ async function main(): Promise<void> {
   const store = new AppStore(await loadOrCreateProject(projects), projects, (e) => toast(describeSaveError(e), 'warn', 10000));
   window.addEventListener('pagehide', () => void store.flush());
 
+  const initialView = decodeViewHash(location.hash) ?? store.get().lastView;
+  if (initialView && DRONE_PROFILES.some((p) => p.id === initialView.profileId)) store.setDroneProfile(initialView.profileId);
+
+  const topbar = new TopBar(ui, store.get().droneProfileId, (id) => {
+    store.setDroneProfile(id);
+    explore.resetLens();
+  });
   const dock = el('div', 'dock');
   const filmSlot = el('div');
   const timeSlot = el('div');
@@ -62,14 +74,26 @@ async function main(): Promise<void> {
       setSceneTime(viewer, instant);
       store.setDateTime(instant);
     },
-    new Date(store.get().dateTime),
+    initialView ? new Date(initialView.time) : new Date(store.get().dateTime),
   );
-  timePanel.setLocation(25.0339, 121.5645, 'instant');
 
-  viewer.camera.setView({
-    destination: Cartesian3.fromDegrees(121.5645, 25.02, 900),
-    orientation: { heading: 0, pitch: CesiumMath.toRadians(-30), roll: 0 },
+  const syncView = debounce((v: ViewState) => {
+    history.replaceState(null, '', encodeViewHash(v));
+    store.setLastView(v);
+  }, 1000);
+
+  const explore: ExploreMode = new ExploreMode({
+    viewer,
+    stage,
+    store,
+    getInstant: () => timePanel.getInstant(),
+    onViewChange: (v) => syncView(v),
+    onLocationChange: (lat, lon, keep) => timePanel.setLocation(lat, lon, keep),
+    onStatus: ({ lensLabel, aspect }) => topbar.setLens(`${lensLabel} · ${aspect}`),
+    onNotice: (m) => toast(m, 'warn', 6000),
   });
+
+  await explore.start(initialView);
 }
 
 void main();
