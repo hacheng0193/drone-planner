@@ -63,7 +63,9 @@ async function main(): Promise<void> {
   }
   const stage = document.getElementById('stage')!;
   const ui = document.getElementById('ui')!;
-  const viewer = createViewer(stage);
+  const creditBar = el('div', 'credit-bar');
+  stage.after(creditBar);
+  const viewer = createViewer(stage, creditBar);
   if (import.meta.env.DEV) (window as unknown as { __viewer: unknown }).__viewer = viewer;
   let loaded: Awaited<ReturnType<typeof loadBestSource>>;
   try {
@@ -155,6 +157,7 @@ async function main(): Promise<void> {
   const explore: ExploreMode = new ExploreMode({
     viewer,
     stage,
+    creditBar,
     store,
     getInstant: () => timePanel.getInstant(),
     onViewChange: (v) => syncView(v),
