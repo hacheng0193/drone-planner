@@ -7,6 +7,8 @@ export function toast(message: string, kind: 'info' | 'warn' = 'info', durationM
     host = el('div', 'toasts');
     document.body.append(host);
   }
+  // A repeating failure (e.g. every autosave hitting a full disk) should not stack copies.
+  if ([...host.children].some((c) => c.textContent === message)) return;
   const node = el('div', `toast ${kind}`, message);
   host.append(node);
   setTimeout(() => node.remove(), durationMs);
