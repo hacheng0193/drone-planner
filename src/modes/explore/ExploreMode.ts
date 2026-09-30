@@ -3,12 +3,12 @@ import { captureFrame } from '../../engine/capture';
 import { aspectRatio, sensorHorizontalFovRad, type OutputAspect } from '../../engine/camera';
 import {
   adjustGimbal,
+  advanceDrone,
   initialDrone,
   isSafeSpot,
   nextSpeedMode,
   resolveGround,
   settleSpawn,
-  stepDrone,
   type DroneState,
   type SafeSpot,
   type SpeedMode,
@@ -19,6 +19,7 @@ import { getLens, getProfile, type DroneProfile, type Lens } from '../../profile
 import type { AppStore } from '../../state/appStore';
 import { newShot, type Shot, type ViewState } from '../../state/project';
 import { stageRect } from '../../ui/layout';
+import type { MinimapTelemetry } from '../../ui/minimap/Minimap';
 import type { KeepTime } from '../../ui/timePanel';
 import { pollGamepadInput } from './gamepad';
 import { Hud, hudModel } from './hud';
@@ -42,6 +43,8 @@ export interface ExploreOptions {
   onStatus(status: { lensLabel: string; aspect: OutputAspect }): void;
   onNotice(message: string): void;
   onCaptureKey(): void;
+  onTelemetry(t: MinimapTelemetry): void;
+  onToggleMinimap(): void;
 }
 
 export class ExploreMode {
@@ -158,6 +161,9 @@ export class ExploreMode {
       case 'KeyF':
         this.o.onCaptureKey();
         break;
+      case 'KeyM':
+        this.o.onToggleMinimap();
+        break;
       case 'KeyG':
         this.hud.toggleGrid();
         break;
@@ -176,7 +182,7 @@ export class ExploreMode {
 
     const range = this.profile.gimbalPitchRange;
     const input = combineInputs(keysToInput(this.keyboard.pressed), pollGamepadInput());
-    let next = stepDrone(this.drone, input, dt, this.speedMode, range);
+    let next = advanceDrone(this.drone, input, dt, this.speedMode, range);
     const wheel = this.keyboard.consumeWheelDegrees();
     if (wheel !== 0) next = adjustGimbal(next, wheel, range);
     this.drone = resolveGround(next, this.ground, this.lastSafe);
@@ -208,6 +214,13 @@ export class ExploreMode {
         speedMode: this.speedMode,
       }),
     );
+    this.o.onTelemetry({
+      lon: this.drone.lon,
+      lat: this.drone.lat,
+      heading: this.drone.heading,
+      hfovRad: sensorHorizontalFovRad(this.lens.focal35),
+      takeoff: this.takeoff,
+    });
   }
 
   private layout(): void {

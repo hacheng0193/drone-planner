@@ -14,6 +14,8 @@ import type { Shot, ViewState } from './state/project';
 import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
 import { Filmstrip } from './ui/filmstrip';
+import { Minimap } from './ui/minimap/Minimap';
+import { createGoogleTiles, OSM_TILES, type MinimapTiles } from './ui/minimap/tiles';
 import { SearchBar } from './ui/searchBar';
 import { orderByPreference, readPreferredSource, writePreferredSource } from './ui/sourcePreference';
 import { TimePanel } from './ui/timePanel';
@@ -117,6 +119,16 @@ async function main(): Promise<void> {
     if (document.hidden) persistView();
   });
 
+  // The 2D map comes from the same provider as the 3D scene (Google ToS: no Google content on non-Google maps).
+  let minimapTiles: MinimapTiles | null = OSM_TILES;
+  if (loaded.source.id === 'google' && env.googleKey) {
+    minimapTiles = await createGoogleTiles(env.googleKey).catch((e: unknown) => {
+      toast(`小地圖無法使用:${(e as Error).message}(請確認金鑰已啟用 Map Tiles API)`, 'warn', 8000);
+      return null;
+    });
+  }
+  const minimap = minimapTiles ? new Minimap(stage, minimapTiles) : null;
+
   const capture = async () => {
     try {
       store.addShot(await explore.captureShot());
@@ -138,6 +150,8 @@ async function main(): Promise<void> {
     onStatus: ({ lensLabel, aspect }) => topbar.setLens(`${lensLabel} · ${aspect}`),
     onNotice: (m) => toast(m, 'warn', 6000),
     onCaptureKey: () => void capture(),
+    onTelemetry: (t) => minimap?.update(t),
+    onToggleMinimap: () => minimap?.toggle(),
   });
 
   const gotoShot = (shot: Shot) => {

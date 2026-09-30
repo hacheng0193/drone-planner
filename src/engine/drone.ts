@@ -154,3 +154,24 @@ export function pickGroundHeight(sceneSample: number | undefined, terrainSample:
   );
   return valid.length > 0 ? Math.max(...valid) : undefined;
 }
+
+/** Longest frame gap simulated; anything longer (background tab) is dropped. */
+export const MAX_FRAME_SECONDS = 0.5;
+
+/** Advances a whole frame in ≤ MAX_STEP_SECONDS sub-steps so slow machines still fly at real-time speed. */
+export function advanceDrone(
+  s: DroneState,
+  input: ControlInput,
+  frameSeconds: number,
+  mode: SpeedMode,
+  gimbalRange: readonly [number, number],
+): DroneState {
+  let remaining = Math.min(Math.max(frameSeconds, 0), MAX_FRAME_SECONDS);
+  let state = s;
+  while (remaining > 1e-6) {
+    const dt = Math.min(remaining, MAX_STEP_SECONDS);
+    state = stepDrone(state, input, dt, mode, gimbalRange);
+    remaining -= dt;
+  }
+  return state;
+}

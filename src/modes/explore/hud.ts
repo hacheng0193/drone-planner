@@ -47,7 +47,7 @@ export function hudModel(i: HudInput): HudModel {
   };
 }
 
-const HINT = 'W/S 升降 · A/D 轉向 · 方向鍵 前後左右 · Q/E 或滾輪 雲台 · F 收藏 · G 格線 · V 比例 · C 速度 · L 鏡頭';
+const HINT = 'W/S 升降 · A/D 轉向 · 方向鍵 前後左右 · Q/E 或滾輪 雲台 · F 收藏 · G 格線 · M 小地圖 · V 比例 · C 速度 · L 鏡頭';
 
 const COMPASS_SVG = `<svg class="hud-compass" viewBox="-50 -50 100 100" aria-hidden="true">
   <circle class="ring" r="44"></circle>

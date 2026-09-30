@@ -1,0 +1,60 @@
+export interface Bounds {
+  north: number;
+  south: number;
+  east: number;
+  west: number;
+}
+
+export interface MinimapTiles {
+  url: string;
+  attribution: string;
+  maxZoom: number;
+  /** Providers whose attribution depends on the visible area (Google) supply this. */
+  attributionFor?: (bounds: Bounds, zoom: number) => Promise<string>;
+}
+
+type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{
+  ok: boolean;
+  status: number;
+  json(): Promise<unknown>;
+}>;
+
+export const OSM_TILES: MinimapTiles = {
+  url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  attribution: '© OpenStreetMap contributors',
+  maxZoom: 19,
+};
+
+const GOOGLE = 'https://tile.googleapis.com';
+
+/** Google Map Tiles API 2D roadmap — used with the Google 3D scene so both come from the same provider. */
+export async function createGoogleTiles(apiKey: string, fetchFn: FetchLike = fetch): Promise<MinimapTiles> {
+  const res = await fetchFn(`${GOOGLE}/v1/createSession?key=${encodeURIComponent(apiKey)}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ mapType: 'roadmap', language: 'zh-TW', region: 'TW' }),
+  });
+  if (!res.ok) throw new Error(`Google 2D 地圖工作階段建立失敗(${res.status})`);
+  const { session } = (await res.json()) as { session?: string };
+  if (!session) throw new Error('Google 2D 地圖工作階段回應缺少 session');
+  const auth = `session=${encodeURIComponent(session)}&key=${encodeURIComponent(apiKey)}`;
+  return {
+    url: `${GOOGLE}/v1/2dtiles/{z}/{x}/{y}?${auth}`,
+    attribution: 'Google',
+    maxZoom: 20,
+    attributionFor: async (b, zoom) => {
+      const params = new URLSearchParams({
+        session,
+        key: apiKey,
+        zoom: String(zoom),
+        north: String(b.north),
+        south: String(b.south),
+        east: String(b.east),
+        west: String(b.west),
+      });
+      const r = await fetchFn(`${GOOGLE}/tile/v1/viewport?${params}`);
+      const { copyright } = (r.ok ? await r.json() : {}) as { copyright?: string };
+      return copyright ? `Google · ${copyright}` : 'Google';
+    },
+  };
+}

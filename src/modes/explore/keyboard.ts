@@ -1,7 +1,7 @@
 import { isTypingTarget, type TypingTargetLike } from './input';
 
 const MOVEMENT_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
-const ACTION_CODES = new Set(['KeyF', 'KeyG', 'KeyV', 'KeyC', 'KeyL']);
+const ACTION_CODES = new Set(['KeyF', 'KeyG', 'KeyV', 'KeyC', 'KeyL', 'KeyM']);
 /** Degrees of gimbal per wheel pixel (one notch ≈ 100 px ≈ 5°). */
 const WHEEL_DEG_PER_PX = 1 / 20;
 const LINE_HEIGHT_PX = 33;

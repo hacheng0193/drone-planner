@@ -145,3 +145,22 @@ describe('pickGroundHeight', () => {
     expect(pickGroundHeight(undefined, undefined)).toBeUndefined();
   });
 });
+
+import { advanceDrone } from '../../src/engine/drone';
+
+describe('advanceDrone (low frame rate)', () => {
+  it('keeps real-time speed at 5 fps by sub-stepping', () => {
+    let fast = start();
+    for (let i = 0; i < 100; i++) fast = advanceDrone(fast, { ...NO_INPUT, forward: 1 }, 0.02, 'normal', RANGE);
+    let slow = start();
+    for (let i = 0; i < 10; i++) slow = advanceDrone(slow, { ...NO_INPUT, forward: 1 }, 0.2, 'normal', RANGE);
+    const dFast = horizontalDistance(start(), fast);
+    const dSlow = horizontalDistance(start(), slow);
+    expect(dSlow / dFast).toBeGreaterThan(0.9);
+  });
+
+  it('still caps a multi-second gap (background tab) at half a second of flight', () => {
+    const s = advanceDrone(start(), { ...NO_INPUT, forward: 1 }, 5, 'sport', RANGE);
+    expect(horizontalDistance(start(), s)).toBeLessThan(25 * 0.5);
+  });
+});
