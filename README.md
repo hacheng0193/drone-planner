@@ -17,7 +17,12 @@ npm run dev
 3. 建立 API key,並在「應用程式限制」設定 HTTP referrer,例如 `http://localhost:5173/*`;另外設定每日配額上限。
 4. 把 key 填入 `.env.local` 的 `VITE_GOOGLE_MAPS_KEY`。這個 key 會打包進前端,所以一定要設定 referrer 限制。
 
-選用:在 `VITE_CESIUM_ION_TOKEN` 填入 Cesium ion token,Google 載入失敗時會改用 OSM 建物 + 世界地形。
+選用:在 `VITE_CESIUM_ION_TOKEN` 填入 Cesium ion token,可以使用另外兩種來源:
+
+- **Google(ion)**:同一份 Google 寫實 3D,改走 Cesium ion 串流,不需要 Google 金鑰。ion 免費方案只限個人、非商用。
+- **Cesium OSM**:OSM 建物量體 + 世界地形。
+
+頂列可以切換來源。無法使用的來源會標 ⚠,滑鼠移上去或點一下就會顯示原因。小地圖一律和 3D 來源同一家:Google 3D 配 Google 2D,OSM 配 OSM。
 
 ## 操作
 
