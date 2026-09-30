@@ -25,3 +25,17 @@ describe('KeyboardController', () => {
     expect(k.pressed.size).toBe(0);
   });
 });
+
+describe('KeyboardController with a focused <select>', () => {
+  it('still flies and stops the arrow keys from changing the selection', () => {
+    const k = new KeyboardController(document.createElement('div'), vi.fn());
+    const select = document.createElement('select');
+    document.body.append(select);
+    select.focus();
+    const down = new KeyboardEvent('keydown', { code: 'ArrowDown', bubbles: true, cancelable: true });
+    select.dispatchEvent(down);
+    expect(k.pressed.has('ArrowDown')).toBe(true);
+    expect(down.defaultPrevented).toBe(true);
+    select.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowDown', bubbles: true, cancelable: true }));
+  });
+});

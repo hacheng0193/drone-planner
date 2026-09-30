@@ -58,7 +58,9 @@ export interface TypingTargetLike {
   isContentEditable?: boolean;
 }
 
-const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+// <select> is deliberately absent: a closed dropdown keeps focus after a same-value pick and
+// would otherwise swallow flight keys; the keyboard controller also blocks its arrow-key changes.
+const TYPING_TAGS = new Set(['INPUT', 'TEXTAREA']);
 
 export function isTypingTarget(target: TypingTargetLike | null): boolean {
   if (!target) return false;

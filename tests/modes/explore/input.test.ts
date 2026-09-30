@@ -33,7 +33,8 @@ describe('control input', () => {
   it('detects typing targets so keys do not fly the drone', () => {
     expect(isTypingTarget({ tagName: 'INPUT' })).toBe(true);
     expect(isTypingTarget({ tagName: 'TEXTAREA' })).toBe(true);
-    expect(isTypingTarget({ tagName: 'SELECT' })).toBe(true);
+    // A closed <select> keeps focus after picking the same option; it must not swallow flight keys.
+    expect(isTypingTarget({ tagName: 'SELECT' })).toBe(false);
     expect(isTypingTarget({ tagName: 'DIV', isContentEditable: true })).toBe(true);
     expect(isTypingTarget({ tagName: 'DIV' })).toBe(false);
     expect(isTypingTarget({ tagName: 'BUTTON' })).toBe(false);
