@@ -3,14 +3,9 @@ import type { SceneSource } from './SceneSource';
 
 export class OsmSource implements SceneSource {
   readonly id = 'osm';
-  readonly label: string;
+  readonly label = 'OSM 建物(簡易)';
 
-  constructor(
-    private readonly ionToken: string,
-    labelSuffix = '',
-  ) {
-    this.label = `OSM 建物(簡易)${labelSuffix}`;
-  }
+  constructor(private readonly ionToken: string) {}
 
   async load(viewer: Viewer): Promise<void> {
     Ion.defaultAccessToken = this.ionToken;

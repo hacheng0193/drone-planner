@@ -5,7 +5,6 @@ import { hasWebGL2 } from './engine/support';
 import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
 import { DRONE_PROFILES } from './profiles/drones';
 import { GoogleIonSource } from './sources/googleIonSource';
-import { ionTokensFromEnv, shuffled } from './sources/ionTokens';
 // [Google 直連停用] 暫時只用 Google(ion);要恢復時取消本檔所有標記為「Google 直連停用」的註解。
 // import { GoogleSource } from './sources/googleSource';
 import { OsmSource } from './sources/osmSource';
@@ -32,16 +31,14 @@ import { el } from './util/dom';
 
 const env = {
   googleKey: import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim() || undefined,
-  /** All configured ion tokens in random order: spreads load, and the next one is tried if one fails. */
-  ionTokens: shuffled(ionTokensFromEnv(import.meta.env)),
+  ionToken: import.meta.env.VITE_CESIUM_ION_TOKEN?.trim() || undefined,
 };
 
-const NO_ION_TOKEN = '未設定 VITE_CESIUM_ION_TOKEN(.env.local)';
 const SOURCE_DESCRIPTORS: SourceDescriptor[] = [
   // [Google 直連停用]
   // { id: 'google', label: 'Google 寫實', missingReason: env.googleKey ? undefined : '未設定 VITE_GOOGLE_MAPS_KEY(.env.local)' },
-  { id: 'google-ion', label: 'Google(ion)', missingReason: env.ionTokens.length > 0 ? undefined : NO_ION_TOKEN },
-  { id: 'osm', label: 'Cesium OSM', missingReason: env.ionTokens.length > 0 ? undefined : NO_ION_TOKEN },
+  { id: 'google-ion', label: 'Google(ion)', missingReason: env.ionToken ? undefined : '未設定 VITE_CESIUM_ION_TOKEN(.env.local)' },
+  { id: 'osm', label: 'Cesium OSM', missingReason: env.ionToken ? undefined : '未設定 VITE_CESIUM_ION_TOKEN(.env.local)' },
 ];
 
 function buildSources(preferred: string | null): SceneSource[] {
@@ -54,10 +51,7 @@ function buildSources(preferred: string | null): SceneSource[] {
   const sources: SceneSource[] = [];
   // [Google 直連停用]
   // if (env.googleKey) sources.push(new GoogleSource(env.googleKey, onTileError));
-  // One source per token so a token that is out of quota falls through to the next one.
-  const tag = (i: number) => (env.ionTokens.length > 1 ? ` #${i + 1}` : '');
-  env.ionTokens.forEach((t, i) => sources.push(new GoogleIonSource(t, onTileError, tag(i))));
-  env.ionTokens.forEach((t, i) => sources.push(new OsmSource(t, tag(i))));
+  if (env.ionToken) sources.push(new GoogleIonSource(env.ionToken, onTileError), new OsmSource(env.ionToken));
   return orderByPreference(sources, preferred);
 }
 

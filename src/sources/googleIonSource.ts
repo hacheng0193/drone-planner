@@ -11,16 +11,12 @@ export const GOOGLE_PHOTOREALISTIC_ION_ASSET = 2275207;
  */
 export class GoogleIonSource implements SceneSource {
   readonly id = 'google-ion';
-  readonly label: string;
+  readonly label = 'Google 寫實(ion)';
 
   constructor(
     private readonly ionToken: string,
     private readonly onTileError: () => void,
-    /** Distinguishes tokens in messages, e.g. " #2". */
-    labelSuffix = '',
-  ) {
-    this.label = `Google 寫實(ion)${labelSuffix}`;
-  }
+  ) {}
 
   async load(viewer: Viewer): Promise<void> {
     Ion.defaultAccessToken = this.ionToken;
