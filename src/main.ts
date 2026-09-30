@@ -1,5 +1,6 @@
 import 'cesium/Build/Cesium/Widgets/widgets.css';
 import './styles.css';
+import { inject } from '@vercel/analytics';
 import { createViewer, setSceneTime } from './engine/scene';
 import { hasWebGL2 } from './engine/support';
 import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
@@ -28,6 +29,9 @@ import { showFatal, toast } from './ui/toast';
 import { TopBar } from './ui/topbar';
 import { throttle } from './util/throttle';
 import { el } from './util/dom';
+
+// Initialize Vercel Web Analytics
+inject();
 
 const env = {
   googleKey: import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim() || undefined,
