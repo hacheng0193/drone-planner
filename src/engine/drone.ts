@@ -9,11 +9,11 @@ export interface SpeedLimits {
   yawDegPerSec: number;
 }
 
-/** Rough DJI-like limits (m/s, deg/s). */
+/** Limits in m/s and deg/s, tuned toward Air 3 / Mavic 3 class performance. */
 export const SPEED_LIMITS: Record<SpeedMode, SpeedLimits> = {
-  cine: { horizontal: 3, up: 2, down: 1.5, yawDegPerSec: 30 },
-  normal: { horizontal: 10, up: 5, down: 4, yawDegPerSec: 60 },
-  sport: { horizontal: 16, up: 6, down: 5, yawDegPerSec: 90 },
+  cine: { horizontal: 5, up: 3, down: 2, yawDegPerSec: 45 },
+  normal: { horizontal: 15, up: 6, down: 5, yawDegPerSec: 90 },
+  sport: { horizontal: 25, up: 8, down: 6, yawDegPerSec: 120 },
 };
 
 export const SPEED_MODE_LABELS: Record<SpeedMode, string> = { cine: 'C 平穩', normal: 'N 一般', sport: 'S 運動' };
@@ -22,7 +22,7 @@ const SPEED_ORDER: SpeedMode[] = ['cine', 'normal', 'sport'];
 
 /** Longest simulated step; bigger frame gaps (e.g. a background tab) are truncated. */
 export const MAX_STEP_SECONDS = 0.1;
-const RESPONSE_TAU_SECONDS = 0.35;
+const RESPONSE_TAU_SECONDS = 0.25;
 const GIMBAL_DEG_PER_SEC = 45;
 
 export interface DroneState {

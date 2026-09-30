@@ -33,8 +33,9 @@ describe('drone physics', () => {
     const s0 = start();
     const s = run(s0, { forward: 1 }, 10);
     const d = horizontalDistance(s0, s);
-    expect(d).toBeGreaterThan(90);
-    expect(d).toBeLessThan(100);
+    // Normal mode tops out at 15 m/s.
+    expect(d).toBeGreaterThan(135);
+    expect(d).toBeLessThan(150);
     expect(s.lat).toBeGreaterThan(s0.lat);
     expect(s.lon).toBeCloseTo(s0.lon, 9);
   });
@@ -50,14 +51,14 @@ describe('drone physics', () => {
 
   it('caps diagonal speed at the horizontal limit', () => {
     const s = run(start(), { forward: 1, right: 1 }, 10);
-    expect(Math.hypot(s.vForward, s.vRight)).toBeLessThanOrEqual(10 + 1e-9);
+    expect(Math.hypot(s.vForward, s.vRight)).toBeLessThanOrEqual(15 + 1e-9);
   });
 
   it('climbs faster than it descends', () => {
-    expect(run(start(), { up: 1 }, 5).height - 100).toBeGreaterThan(20);
+    expect(run(start(), { up: 1 }, 5).height - 100).toBeGreaterThan(27);
     const down = 100 - run(start(), { up: -1 }, 5).height;
-    expect(down).toBeGreaterThan(15);
-    expect(down).toBeLessThan(20);
+    expect(down).toBeGreaterThan(20);
+    expect(down).toBeLessThan(25);
   });
 
   it('clamps gimbal to the profile range', () => {
