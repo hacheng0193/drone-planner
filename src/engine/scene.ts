@@ -58,6 +58,16 @@ export function groundHeightAt(viewer: Viewer, lon: number, lat: number): number
   return pickGroundHeight(sceneSample, terrainSample);
 }
 
+/** True once every 3D tileset (and the globe, if shown) has finished loading the current view. */
+export function sceneSettled(viewer: Viewer): boolean {
+  const { primitives, globe } = viewer.scene;
+  for (let i = 0; i < primitives.length; i++) {
+    const p = primitives.get(i) as { tilesLoaded?: boolean };
+    if (p.tilesLoaded === false) return false;
+  }
+  return !globe.show || globe.tilesLoaded;
+}
+
 /** Loads the most detailed data at a spot (e.g. after teleporting) and returns its ground height. */
 export async function groundHeightMostDetailed(viewer: Viewer, lon: number, lat: number, timeoutMs = 15000): Promise<number | undefined> {
   // Never rejects: tileset errors or terrain that is still loading just mean "unknown".

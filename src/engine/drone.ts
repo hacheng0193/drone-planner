@@ -175,3 +175,19 @@ export function advanceDrone(
   }
   return state;
 }
+
+/**
+ * While 3D tiles are still streaming, height samples can come from coarse parent tiles that sit
+ * hundreds of metres above the real surface. Treat "ground above the drone" as unknown until the
+ * scene settles, so it neither blocks the drone as a wall nor shows a negative AGL.
+ */
+export function trustGround(
+  groundHeight: number | undefined,
+  droneHeight: number,
+  sceneSettled: boolean,
+  stepUp = MAX_STEP_UP_METERS,
+): number | undefined {
+  if (groundHeight === undefined) return undefined;
+  if (!sceneSettled && groundHeight > droneHeight + stepUp) return undefined;
+  return groundHeight;
+}

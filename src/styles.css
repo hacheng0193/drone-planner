@@ -110,3 +110,9 @@ button, input, select { font: inherit; color: inherit; }
 }
 .film-item .thumb.card { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .film-item .thumb.card strong { color: var(--fg); font-size: 13px; }
+/* Google logo on the 2D minimap: 16–19 px tall per Google's attribution guidelines. */
+/* The Google logo artwork is white, so the credit row gets a dark backdrop. */
+/* .minimap is the Leaflet container itself; the extra class beats leaflet.css, which loads later. */
+.minimap.leaflet-container .leaflet-control-attribution { display: flex; align-items: center; gap: 4px; padding: 2px 5px; background: rgba(0, 0, 0, 0.65); color: #eee; }
+.minimap.leaflet-container .leaflet-control-attribution a { color: #9fd3ff; }
+.minimap .leaflet-control-attribution .google-logo { height: 16px; width: auto; vertical-align: middle; }

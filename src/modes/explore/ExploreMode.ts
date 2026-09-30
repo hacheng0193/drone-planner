@@ -9,11 +9,12 @@ import {
   nextSpeedMode,
   resolveGround,
   settleSpawn,
+  trustGround,
   type DroneState,
   type SafeSpot,
   type SpeedMode,
 } from '../../engine/drone';
-import { applyDroneCamera, groundHeightAt, groundHeightMostDetailed } from '../../engine/scene';
+import { applyDroneCamera, groundHeightAt, groundHeightMostDetailed, sceneSettled } from '../../engine/scene';
 import { sunPosition } from '../../engine/sun';
 import { getLens, getProfile, type DroneProfile, type Lens } from '../../profiles/drones';
 import type { AppStore } from '../../state/appStore';
@@ -204,7 +205,11 @@ export class ExploreMode {
     const now = performance.now();
     if (now - this.lastSample < GROUND_SAMPLE_MS) return;
     this.lastSample = now;
-    this.ground = groundHeightAt(this.o.viewer, this.drone.lon, this.drone.lat);
+    this.ground = trustGround(
+      groundHeightAt(this.o.viewer, this.drone.lon, this.drone.lat),
+      this.drone.height,
+      sceneSettled(this.o.viewer),
+    );
     const settled = settleSpawn(this.drone, this.ground, this.pendingAgl);
     this.drone = settled.state;
     this.pendingAgl = settled.pendingAgl;

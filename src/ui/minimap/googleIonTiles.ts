@@ -1,4 +1,5 @@
 import { Google2DImageryProvider } from 'cesium';
+import { GOOGLE_LOGO_HTML, googleAttributionHtml, lonLatToTile } from './attribution';
 import { createProviderLayer } from './providerLayer';
 import type { MinimapTiles } from './tiles';
 
@@ -16,8 +17,14 @@ export async function createGoogleIonTiles(): Promise<MinimapTiles> {
   });
   return {
     url: '',
-    attribution: '© Google',
+    attribution: GOOGLE_LOGO_HTML,
     maxZoom: 20,
-    createLayer: () => createProviderLayer(provider, '© Google', 20),
+    createLayer: () => createProviderLayer(provider, GOOGLE_LOGO_HTML, 20),
+    // Viewport-dependent "Map data ©…" comes from the tile credits Cesium fetched for this level.
+    attributionFor: async (b, zoom) => {
+      const { x, y } = lonLatToTile((b.east + b.west) / 2, (b.north + b.south) / 2, zoom);
+      const credits = provider.getTileCredits(x, y, zoom) ?? [];
+      return googleAttributionHtml(credits.map((c) => c.html));
+    },
   };
 }

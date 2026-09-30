@@ -164,3 +164,21 @@ describe('advanceDrone (low frame rate)', () => {
     expect(horizontalDistance(start(), s)).toBeLessThan(25 * 0.5);
   });
 });
+
+import { trustGround } from '../../src/engine/drone';
+
+describe('trustGround (tiles still loading)', () => {
+  it('ignores ground above the drone while coarse tiles are still loading', () => {
+    // Seen in the browser: coarse Google tiles put "ground" ~800 m up while the drone hovers at 48 m.
+    expect(trustGround(802, 48, false)).toBeUndefined();
+  });
+
+  it('trusts plausible ground below the drone even while loading', () => {
+    expect(trustGround(20, 48, false)).toBe(20);
+  });
+
+  it('trusts everything once the scene has settled (real walls block)', () => {
+    expect(trustGround(802, 48, true)).toBe(802);
+    expect(trustGround(undefined, 48, true)).toBeUndefined();
+  });
+});
