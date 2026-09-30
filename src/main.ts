@@ -90,6 +90,11 @@ async function main(): Promise<void> {
   const projects = new LocalProjectStore(window.localStorage);
   const store = new AppStore(await loadOrCreateProject(projects), projects, (e) => toast(describeSaveError(e), 'warn', 10000));
 
+  // Google Maps content may not be stored (Map Tiles / Cesium Appendix B-2): with a Google source,
+  // shots keep only their view parameters and any previously saved thumbnails are removed.
+  const googleContent = loaded.source.id.startsWith('google');
+  if (googleContent) store.stripThumbnails();
+
   const initialView = decodeViewHash(location.hash) ?? store.get().lastView;
   if (initialView && DRONE_PROFILES.some((p) => p.id === initialView.profileId)) store.setDroneProfile(initialView.profileId);
 
@@ -156,7 +161,7 @@ async function main(): Promise<void> {
 
   const capture = async () => {
     try {
-      store.addShot(await explore.captureShot());
+      store.addShot(await explore.captureShot(!googleContent));
       stage.classList.remove('flash');
       void stage.offsetWidth; // restart the flash animation
       stage.classList.add('flash');

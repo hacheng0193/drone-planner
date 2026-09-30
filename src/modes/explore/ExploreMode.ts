@@ -150,8 +150,9 @@ export class ExploreMode {
     };
   }
 
-  async captureShot(): Promise<Shot> {
-    const thumbnail = await captureFrame(this.o.viewer);
+  /** withThumbnail must be false for Google sources: Google Maps content may not be stored. */
+  async captureShot(withThumbnail: boolean): Promise<Shot> {
+    const thumbnail = withThumbnail ? await captureFrame(this.o.viewer) : undefined;
     const altAgl = this.ground === undefined ? null : this.drone.height - this.ground;
     return newShot(this.currentView(), altAgl, thumbnail);
   }

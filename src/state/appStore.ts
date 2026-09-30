@@ -39,6 +39,15 @@ export class AppStore {
     this.update((p) => ({ ...p, shots: p.shots.filter((s) => s.id !== id) }));
   }
 
+  /** Google Maps content must not be stored, so thumbnails are dropped while a Google source is active. */
+  stripThumbnails(): void {
+    if (!this.project.shots.some((s) => s.thumbnail !== undefined)) return;
+    this.update((p) => ({
+      ...p,
+      shots: p.shots.map(({ thumbnail: _dropped, ...rest }) => rest),
+    }));
+  }
+
   setDateTime(instant: Date): void {
     this.update((p) => ({ ...p, dateTime: instant.toISOString() }));
   }

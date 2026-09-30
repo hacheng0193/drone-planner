@@ -43,7 +43,13 @@ export class Filmstrip {
       img.alt = `收藏 ${index + 1}`;
       thumb.append(img);
     } else {
-      thumb.textContent = `#${index + 1}`;
+      // No picture (Google content is not stored): show the parameters that identify the view.
+      thumb.classList.add('card');
+      thumb.append(
+        el('strong', undefined, `#${index + 1}`),
+        el('span', undefined, `${shot.altAgl === null ? '--' : Math.round(shot.altAgl)} m`),
+        el('span', undefined, `雲台 ${Math.round(shot.pitch)}°`),
+      );
     }
     thumb.addEventListener('click', () => {
       thumb.blur();

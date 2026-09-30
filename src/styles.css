@@ -114,3 +114,5 @@ button, input, select { font: inherit; color: inherit; }
 .credit-bar .cesium-credit-logoContainer img { height: 18px; width: auto; vertical-align: middle !important; }
 .credit-bar .cesium-credit-textContainer img { height: 14px; width: auto; vertical-align: middle !important; }
 .credit-bar a { color: var(--muted); }
+.film-item .thumb.card { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.film-item .thumb.card strong { color: var(--fg); font-size: 13px; }

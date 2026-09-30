@@ -83,3 +83,25 @@ describe('AppStore', () => {
     expect(describeSaveError(new Error('boom'))).toBe('儲存失敗:boom');
   });
 });
+
+describe('AppStore.stripThumbnails', () => {
+  it('removes stored thumbnails but keeps every shot and its view', () => {
+    const persist = fakePersist();
+    const project = createProject(new Date(), 'p1');
+    const withThumb = newShot(view, 10, 'data:image/jpeg;base64,xx');
+    const without = newShot(view, 12);
+    const store = new AppStore({ ...project, shots: [withThumb, without] }, persist, vi.fn());
+    store.stripThumbnails();
+    expect(store.get().shots).toHaveLength(2);
+    expect(store.get().shots.every((s) => !('thumbnail' in s))).toBe(true);
+    expect(store.get().shots[0]).toMatchObject({ id: withThumb.id, lat: view.lat, altAgl: 10 });
+  });
+
+  it('does nothing (no save, same array) when there are no thumbnails', () => {
+    const persist = fakePersist();
+    const store = new AppStore({ ...createProject(new Date(), 'p1'), shots: [newShot(view, 1)] }, persist, vi.fn());
+    const before = store.get().shots;
+    store.stripThumbnails();
+    expect(store.get().shots).toBe(before);
+  });
+});
