@@ -39,7 +39,7 @@ button, input, select { font: inherit; color: inherit; }
 .topbar .spacer { flex: 1; }
 .topbar .info { color: var(--muted); cursor: help; white-space: nowrap; }
 .hud { position: absolute; inset: 0; z-index: 5; pointer-events: none; font-variant-numeric: tabular-nums; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8); }
-.hud-stats { position: absolute; left: 12px; bottom: 12px; display: grid; gap: 2px; font-size: 15px; }
+.hud-stats { position: absolute; left: 12px; bottom: 32px; display: grid; gap: 2px; font-size: 15px; }
 .hud-stats .mode { color: var(--accent); font-size: 12px; }
 .hud.over .hud-stats .alt { color: var(--warn); }
 .hud-warn { display: none; color: var(--warn); font-weight: 600; }
@@ -79,7 +79,7 @@ button, input, select { font: inherit; color: inherit; }
   .topbar .info { font-size: 0; }
   .topbar .info::before { content: 'ⓘ'; font-size: 16px; }
 }
-.minimap { position: absolute; right: 12px; bottom: 12px; width: 220px; height: 170px; z-index: 6; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+.minimap { position: absolute; right: 12px; bottom: 40px; width: 220px; height: 170px; z-index: 6; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
 .minimap .leaflet-control-attribution { font-size: 9px; line-height: 1.2; max-width: 100%; white-space: normal; }
 .minimap .leaflet-control-zoom a { width: 22px; height: 22px; line-height: 22px; font-size: 14px; }
 .minimap-drone-icon { background: none; border: none; }
@@ -108,11 +108,5 @@ button, input, select { font: inherit; color: inherit; }
   .topbar .controls-toggle { font-size: 0; }
   .topbar .controls-toggle::before { content: '按鍵'; font-size: 14px; }
 }
-/* Required Google / Cesium ion credits, moved out of the picture into the strip under it. */
-.credit-bar { position: absolute; top: calc(100% - 178px); left: 0; width: 100%; height: 28px; box-sizing: border-box; display: flex; align-items: center; padding: 0 8px; overflow: hidden; background: #000; }
-.credit-bar .cesium-widget-credits { position: static; display: flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 10px; color: var(--muted); }
-.credit-bar .cesium-credit-logoContainer img { height: 18px; width: auto; vertical-align: middle !important; }
-.credit-bar .cesium-credit-textContainer img { height: 14px; width: auto; vertical-align: middle !important; }
-.credit-bar a { color: var(--muted); }
 .film-item .thumb.card { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .film-item .thumb.card strong { color: var(--fg); font-size: 13px; }

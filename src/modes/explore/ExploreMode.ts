@@ -18,7 +18,7 @@ import { sunPosition } from '../../engine/sun';
 import { getLens, getProfile, type DroneProfile, type Lens } from '../../profiles/drones';
 import type { AppStore } from '../../state/appStore';
 import { newShot, type Shot, type ViewState } from '../../state/project';
-import { creditBarRect, stageRect } from '../../ui/layout';
+import { stageRect } from '../../ui/layout';
 import type { MinimapTelemetry } from '../../ui/minimap/Minimap';
 import type { KeepTime } from '../../ui/timePanel';
 import { pollGamepadInput } from './gamepad';
@@ -36,8 +36,6 @@ const GROUND_SAMPLE_MS = 100;
 export interface ExploreOptions {
   viewer: Viewer;
   stage: HTMLElement;
-  /** Holds the Cesium credits; kept glued under the letterboxed view. */
-  creditBar: HTMLElement;
   store: AppStore;
   getInstant(): Date;
   onViewChange(view: ViewState): void;
@@ -242,8 +240,6 @@ export class ExploreMode {
       right: 'auto',
       bottom: 'auto',
     });
-    const bar = creditBarRect(r);
-    Object.assign(this.o.creditBar.style, { left: `${bar.left}px`, top: `${bar.top}px`, width: `${bar.width}px`, height: `${bar.height}px` });
   }
 
   private emitStatus(): void {

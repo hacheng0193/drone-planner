@@ -10,10 +10,8 @@ import {
 } from 'cesium';
 import { pickGroundHeight, type DroneState } from './drone';
 
-/** creditContainer lets the required map/data credits live outside the 3D picture. */
-export function createViewer(container: HTMLElement, creditContainer?: HTMLElement): Viewer {
+export function createViewer(container: HTMLElement): Viewer {
   const viewer = new Viewer(container, {
-    ...(creditContainer ? { creditContainer } : {}),
     baseLayer: false,
     animation: false,
     timeline: false,

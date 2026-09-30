@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { creditBarRect, fitAspect, stageRect } from '../../src/ui/layout';
+import { fitAspect, stageRect } from '../../src/ui/layout';
 
 describe('layout', () => {
   it('fits by width when there is spare height', () => {
@@ -11,15 +11,7 @@ describe('layout', () => {
     expect(fitAspect(800, 300, 16 / 9)).toEqual({ width: 533, height: 300, left: 134, top: 0 });
   });
 
-  it('reserves the top bar, the credit bar and the bottom dock', () => {
-    // 1200 - 52 top - 150 dock - 28 credits = 970 px of height for the view.
-    expect(stageRect(1920, 1200, 16 / 9)).toEqual({ width: 1724, height: 970, left: 98, top: 52 });
-  });
-
-  it('places the credit bar directly under the view, never over the dock', () => {
-    const stage = stageRect(1920, 1200, 16 / 9);
-    const bar = creditBarRect(stage);
-    expect(bar).toEqual({ left: 98, top: 52 + 970, width: 1724, height: 28 });
-    expect(bar.top + bar.height).toBeLessThanOrEqual(1200 - 150);
+  it('reserves the top bar and bottom dock', () => {
+    expect(stageRect(1920, 1200, 16 / 9)).toEqual({ width: 1774, height: 998, left: 73, top: 52 });
   });
 });
