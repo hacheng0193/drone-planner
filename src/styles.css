@@ -67,3 +67,15 @@ button, input, select { font: inherit; color: inherit; }
 .film-empty { color: var(--muted); }
 #stage.flash::after { content: ''; position: absolute; inset: 0; z-index: 6; background: #fff; opacity: 0.6; pointer-events: none; animation: flash 0.25s ease-out forwards; }
 @keyframes flash { to { opacity: 0; } }
+.source-switch { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+.topbar .source-switch button { border: none; border-radius: 0; background: #151a21; padding: 6px 10px; white-space: nowrap; }
+.topbar .source-switch button + button { border-left: 1px solid var(--border); }
+.topbar .source-switch button.active { background: var(--accent); color: #031018; font-weight: 600; cursor: default; }
+.topbar .source-switch button.unavailable { color: var(--warn); opacity: 0.8; cursor: help; }
+.topbar .search-slot { min-width: 140px; }
+.topbar .share { white-space: nowrap; }
+@media (max-width: 1100px) {
+  .topbar .brand, .topbar .lens { display: none; }
+  .topbar .info { font-size: 0; }
+  .topbar .info::before { content: 'ⓘ'; font-size: 16px; }
+}

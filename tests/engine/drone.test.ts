@@ -129,3 +129,19 @@ describe('ground interaction', () => {
     expect(settleSpawn(s, 3950, null).state).toBe(s);
   });
 });
+
+import { pickGroundHeight } from '../../src/engine/drone';
+
+describe('pickGroundHeight', () => {
+  it('rejects implausible samples (Cesium occasionally returns -36 km)', () => {
+    expect(pickGroundHeight(-36709.3, 16.4)).toBe(16.4);
+    expect(pickGroundHeight(-36709.3, undefined)).toBeUndefined();
+    expect(pickGroundHeight(12000, undefined)).toBeUndefined();
+  });
+
+  it('takes the highest plausible surface (building roof over terrain)', () => {
+    expect(pickGroundHeight(97.3, 26.3)).toBe(97.3);
+    expect(pickGroundHeight(undefined, 26.3)).toBe(26.3);
+    expect(pickGroundHeight(undefined, undefined)).toBeUndefined();
+  });
+});

@@ -8,7 +8,7 @@ import {
   ShadowMode,
   Viewer,
 } from 'cesium';
-import type { DroneState } from './drone';
+import { pickGroundHeight, type DroneState } from './drone';
 
 export function createViewer(container: HTMLElement): Viewer {
   const viewer = new Viewer(container, {
@@ -53,9 +53,9 @@ export function applyDroneCamera(viewer: Viewer, s: DroneState, hfovRad: number)
 /** Cheap per-frame ground sample from what is already loaded; undefined if unknown. */
 export function groundHeightAt(viewer: Viewer, lon: number, lat: number): number | undefined {
   const c = Cartographic.fromDegrees(lon, lat);
-  const h = viewer.scene.sampleHeightSupported ? viewer.scene.sampleHeight(c) : undefined;
-  if (h !== undefined) return h;
-  return viewer.scene.globe.show ? viewer.scene.globe.getHeight(c) : undefined;
+  const sceneSample = viewer.scene.sampleHeightSupported ? viewer.scene.sampleHeight(c) : undefined;
+  const terrainSample = viewer.scene.globe.show ? viewer.scene.globe.getHeight(c) : undefined;
+  return pickGroundHeight(sceneSample, terrainSample);
 }
 
 /** Loads the most detailed data at a spot (e.g. after teleporting) and returns its ground height. */
@@ -65,11 +65,13 @@ export async function groundHeightMostDetailed(viewer: Viewer, lon: number, lat:
     try {
       if (viewer.scene.sampleHeightSupported) {
         const [r] = await viewer.scene.sampleHeightMostDetailed([Cartographic.fromDegrees(lon, lat)]);
-        if (r && Number.isFinite(r.height)) return r.height;
+        const h = pickGroundHeight(r?.height, undefined);
+        if (h !== undefined) return h;
       }
       if (viewer.scene.globe.show && viewer.terrainProvider.availability) {
         const [t] = await sampleTerrainMostDetailed(viewer.terrainProvider, [Cartographic.fromDegrees(lon, lat)]);
-        if (t && Number.isFinite(t.height)) return t.height;
+        const h = pickGroundHeight(undefined, t?.height);
+        if (h !== undefined) return h;
       }
     } catch (e) {
       console.warn('[scene] ground sampling failed', e);

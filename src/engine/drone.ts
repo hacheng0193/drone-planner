@@ -143,3 +143,14 @@ export function settleSpawn(
   if (pendingAgl === null || groundHeight === undefined) return { state: s, pendingAgl };
   return { state: { ...s, height: groundHeight + pendingAgl, vUp: 0 }, pendingAgl: null };
 }
+
+/** Ellipsoidal heights outside this range cannot be real ground (Dead Sea ≈ −430 m, Everest ≈ 8850 m). */
+const PLAUSIBLE_GROUND = [-500, 9000] as const;
+
+/** Combines scene and terrain samples, dropping garbage values and preferring the higher (roof) surface. */
+export function pickGroundHeight(sceneSample: number | undefined, terrainSample: number | undefined): number | undefined {
+  const valid = [sceneSample, terrainSample].filter(
+    (h): h is number => h !== undefined && Number.isFinite(h) && h >= PLAUSIBLE_GROUND[0] && h <= PLAUSIBLE_GROUND[1],
+  );
+  return valid.length > 0 ? Math.max(...valid) : undefined;
+}

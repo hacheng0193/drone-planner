@@ -6,7 +6,8 @@ import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
 import { DRONE_PROFILES } from './profiles/drones';
 import { GoogleSource } from './sources/googleSource';
 import { OsmSource } from './sources/osmSource';
-import { loadBestSource, type SceneSource } from './sources/SceneSource';
+import { loadBestSource, NoSceneSourceError, type SceneSource } from './sources/SceneSource';
+import { sourceStatuses, type SourceDescriptor } from './sources/sourceStatus';
 import { AppStore, describeSaveError } from './state/appStore';
 import { loadOrCreateProject } from './state/bootstrap';
 import type { Shot, ViewState } from './state/project';
@@ -14,6 +15,7 @@ import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
 import { Filmstrip } from './ui/filmstrip';
 import { SearchBar } from './ui/searchBar';
+import { orderByPreference, readPreferredSource, writePreferredSource } from './ui/sourcePreference';
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
 import { TopBar } from './ui/topbar';
@@ -25,7 +27,12 @@ const env = {
   ionToken: import.meta.env.VITE_CESIUM_ION_TOKEN?.trim() || undefined,
 };
 
-function buildSources(): SceneSource[] {
+const SOURCE_DESCRIPTORS: SourceDescriptor[] = [
+  { id: 'google', label: 'Google 寫實', missingReason: env.googleKey ? undefined : '未設定 VITE_GOOGLE_MAPS_KEY(.env.local)' },
+  { id: 'osm', label: 'Cesium OSM', missingReason: env.ionToken ? undefined : '未設定 VITE_CESIUM_ION_TOKEN(.env.local)' },
+];
+
+function buildSources(preferred: string | null): SceneSource[] {
   let tileErrorShown = false;
   const onTileError = () => {
     if (tileErrorShown) return;
@@ -35,7 +42,13 @@ function buildSources(): SceneSource[] {
   const sources: SceneSource[] = [];
   if (env.googleKey) sources.push(new GoogleSource(env.googleKey, onTileError));
   if (env.ionToken) sources.push(new OsmSource(env.ionToken));
-  return sources;
+  return orderByPreference(sources, preferred);
+}
+
+function describeUnavailable(failures: Record<string, string>): string {
+  return sourceStatuses(SOURCE_DESCRIPTORS, null, failures)
+    .map((s) => `${s.label}:${s.reason ?? '未嘗試'}`)
+    .join(';');
 }
 
 async function main(): Promise<void> {
@@ -46,10 +59,13 @@ async function main(): Promise<void> {
   const stage = document.getElementById('stage')!;
   const ui = document.getElementById('ui')!;
   const viewer = createViewer(stage);
+  if (import.meta.env.DEV) (window as unknown as { __viewer: unknown }).__viewer = viewer;
+  let loaded: Awaited<ReturnType<typeof loadBestSource>>;
   try {
-    await loadBestSource(viewer, buildSources(), (m) => toast(m, 'warn', 8000));
+    loaded = await loadBestSource(viewer, buildSources(readPreferredSource(window.localStorage)), (m) => toast(m, 'warn', 10000));
   } catch (e) {
-    showFatal('無法載入 3D 場景', `${(e as Error).message}。請依 README 在 .env.local 設定 VITE_GOOGLE_MAPS_KEY(或 VITE_CESIUM_ION_TOKEN)。`);
+    const failures = e instanceof NoSceneSourceError ? e.failures : {};
+    showFatal('無法載入 3D 場景', `${describeUnavailable(failures)}。請依 README 設定 .env.local 並重新啟動開發伺服器。`);
     return;
   }
 
@@ -63,6 +79,15 @@ async function main(): Promise<void> {
     store.setDroneProfile(id);
     explore.resetLens();
   });
+  topbar.setSources(
+    sourceStatuses(SOURCE_DESCRIPTORS, loaded.source.id, loaded.failures),
+    (id) => {
+      writePreferredSource(window.localStorage, id);
+      persistView();
+      location.reload();
+    },
+    (s) => toast(`「${s.label}」無法使用:${s.reason ?? '未知原因'}`, 'warn', 8000),
+  );
   const dock = el('div', 'dock');
   const filmSlot = el('div');
   const timeSlot = el('div');
