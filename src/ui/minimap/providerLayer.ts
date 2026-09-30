@@ -16,8 +16,12 @@ type TileContext = Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'translat
   drawImage(image: CanvasImageSource, dx: number, dy: number, dw: number, dh: number): void;
 };
 
-/** Cesium loads imagery with flipY for WebGL textures, so tiles must be flipped back for a 2D canvas. */
+/** Cesium flips ImageBitmap during decode, but its HTMLImageElement fallback stays upright. */
 export function drawTile(ctx: TileContext, img: CanvasImageSource, width: number, height: number): void {
+  if (typeof ImageBitmap === 'undefined' || !(img instanceof ImageBitmap)) {
+    ctx.drawImage(img, 0, 0, width, height);
+    return;
+  }
   ctx.save();
   ctx.translate(0, height);
   ctx.scale(1, -1);

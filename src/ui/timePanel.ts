@@ -6,6 +6,11 @@ import { formatMinutes, PHASE_LABELS, phaseGradient } from './phases';
 /** When the location changes: keep the absolute instant, or keep the local clock time. */
 export type KeepTime = 'instant' | 'wallTime';
 
+export interface ShadowControl {
+  enabled: boolean;
+  onChange: (enabled: boolean) => void;
+}
+
 export class TimePanel {
   private readonly dateInput = el('input', 'tp-date');
   private readonly slider = el('input', 'tp-slider');
@@ -22,6 +27,7 @@ export class TimePanel {
     private readonly onChange: (instant: Date) => void,
     initial: Date,
     location: { lat: number; lon: number },
+    shadowControl?: ShadowControl,
   ) {
     this.lat = location.lat;
     this.lon = location.lon;
@@ -50,6 +56,23 @@ export class TimePanel {
     const root = el('div', 'timepanel');
     const readout = el('div', 'tp-readout');
     readout.append(this.clock, this.sun, this.events);
+    if (shadowControl) {
+      const button = el('button', 'tp-shadows');
+      button.type = 'button';
+      let enabled = shadowControl.enabled;
+      const render = () => {
+        button.textContent = `陰影：${enabled ? '開' : '關'}`;
+        button.setAttribute('aria-pressed', String(enabled));
+      };
+      button.addEventListener('click', () => {
+        enabled = !enabled;
+        shadowControl.onChange(enabled);
+        render();
+        button.blur();
+      });
+      render();
+      readout.append(button);
+    }
     root.append(this.dateInput, this.slider, readout);
     parent.append(root);
     this.syncInputs();

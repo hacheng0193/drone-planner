@@ -13,14 +13,39 @@ export class SearchBar {
   ) {
     const form = el('form', 'search');
     this.input.type = 'search';
-    this.input.placeholder = apiKey ? '搜尋地點、貼上座標或 Google Maps 網址' : '貼上座標或 Google Maps 網址';
+    this.input.placeholder = apiKey ? '搜尋地點或貼上 Google Maps 完整網址' : '貼上 Google Maps 完整網址或座標';
     this.input.title = '可貼上:座標(25.0339, 121.5645)或 Google Maps 網頁上的完整網址';
     form.append(this.input);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       void this.submit(this.input.value);
     });
-    parent.append(form);
+    const help = el('div', 'search-help');
+    const body = el('div', 'search-help-body');
+    body.id = 'search-help-body';
+    const maps = el('a', undefined, '前往 Google 地圖搜尋地點');
+    maps.href = 'https://www.google.com/maps';
+    maps.target = '_blank';
+    maps.rel = 'noopener noreferrer';
+    const steps = el('ol');
+    steps.append(
+      el('li', undefined, '在 Google 地圖搜尋並開啟要去的地點。'),
+      el('li', undefined, '複製瀏覽器網址列的完整網址；網址需帶有經緯度（例如 @25.03,121.56 或 !3d25.03!4d121.56）。'),
+      el('li', undefined, '貼到上方搜尋框並按 Enter。請勿使用「分享」產生的短網址。'),
+    );
+    body.append(maps, steps);
+    const helpToggle = el('button', 'search-help-toggle', '隱藏介紹');
+    helpToggle.type = 'button';
+    helpToggle.setAttribute('aria-controls', body.id);
+    helpToggle.setAttribute('aria-expanded', 'true');
+    helpToggle.addEventListener('click', () => {
+      body.hidden = !body.hidden;
+      helpToggle.textContent = body.hidden ? '顯示介紹' : '隱藏介紹';
+      helpToggle.setAttribute('aria-expanded', String(!body.hidden));
+      helpToggle.blur();
+    });
+    help.append(body, helpToggle);
+    parent.append(form, help);
   }
 
   private async submit(query: string): Promise<void> {

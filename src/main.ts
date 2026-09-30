@@ -117,6 +117,7 @@ async function main(): Promise<void> {
     },
     initialView ? new Date(initialView.time) : new Date(store.get().dateTime),
     initialView ?? DEFAULT_START,
+    { enabled: viewer.shadows, onChange: (enabled) => { viewer.shadows = enabled; } },
   );
 
   // The hash is cheap to update while flying; the stored lastView (which re-saves the whole

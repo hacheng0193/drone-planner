@@ -14,6 +14,22 @@ function panel(initial: Date) {
 }
 
 describe('TimePanel', () => {
+  it('toggles scene shadows from the time controls and reports the current state', () => {
+    const parent = document.createElement('div');
+    const onShadowsChange = vi.fn();
+    new TimePanel(parent, vi.fn(), new Date('2026-06-21T06:00:00Z'), TAIPEI, { enabled: true, onChange: onShadowsChange });
+    const button = parent.querySelector<HTMLButtonElement>('.tp-shadows')!;
+    expect(button.textContent).toContain('陰影：開');
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+    button.click();
+    expect(onShadowsChange).toHaveBeenLastCalledWith(false);
+    expect(button.textContent).toContain('陰影：關');
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    button.click();
+    expect(onShadowsChange).toHaveBeenLastCalledWith(true);
+    expect(button.getAttribute('aria-pressed')).toBe('true');
+  });
+
   it('starts in the location time zone so the instant is not shifted', () => {
     const { p, slider } = panel(new Date('2026-06-21T06:00:00Z'));
     expect(p.getInstant().toISOString()).toBe('2026-06-21T06:00:00.000Z');

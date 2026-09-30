@@ -28,7 +28,9 @@ describe('loadTileImage', () => {
 import { drawTile } from '../../src/ui/minimap/providerLayer';
 
 describe('drawTile', () => {
-  it('flips Cesium tiles (fetched with flipY for WebGL) back upright', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function recordingContext() {
     const calls: string[] = [];
     const ctx = {
       save: () => calls.push('save'),
@@ -37,7 +39,20 @@ describe('drawTile', () => {
       scale: (x: number, y: number) => calls.push(`scale ${x} ${y}`),
       drawImage: (_img: unknown, x: number, y: number, w: number, h: number) => calls.push(`draw ${x} ${y} ${w} ${h}`),
     };
-    drawTile(ctx, {} as CanvasImageSource, 256, 256);
+    return { calls, ctx };
+  }
+
+  it('keeps an HTML image upright when Cesium could not flip it during decode', () => {
+    const { calls, ctx } = recordingContext();
+    drawTile(ctx, new Image(), 256, 256);
+    expect(calls).toEqual(['draw 0 0 256 256']);
+  });
+
+  it('flips an ImageBitmap back upright after Cesium flipped it during decode', () => {
+    class FakeImageBitmap {}
+    vi.stubGlobal('ImageBitmap', FakeImageBitmap);
+    const { calls, ctx } = recordingContext();
+    drawTile(ctx, new FakeImageBitmap() as CanvasImageSource, 256, 256);
     expect(calls).toEqual(['save', 'translate 0 256', 'scale 1 -1', 'draw 0 0 256 256', 'restore']);
   });
 });
