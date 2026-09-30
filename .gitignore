@@ -2,6 +2,7 @@ node_modules/
 dist/
 public/cesiumStatic/
 .superpowers/
+.env
 .env.local
 .env*.local
 .DS_Store

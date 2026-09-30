@@ -23,3 +23,17 @@ describe('SearchBar help', () => {
     expect(button.getAttribute('aria-expanded')).toBe('true');
   });
 });
+
+describe('SearchBar help memory', () => {
+  it('remembers that the help was hidden so it does not cover the view on every visit', () => {
+    localStorage.clear();
+    const first = document.createElement('div');
+    new SearchBar(first, undefined, vi.fn());
+    first.querySelector<HTMLButtonElement>('.search-help-toggle')!.click();
+
+    const second = document.createElement('div');
+    new SearchBar(second, undefined, vi.fn());
+    expect(second.querySelector<HTMLElement>('.search-help-body')!.hidden).toBe(true);
+    expect(second.querySelector<HTMLButtonElement>('.search-help-toggle')!.textContent).toBe('顯示介紹');
+  });
+});

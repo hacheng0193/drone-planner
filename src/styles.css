@@ -123,3 +123,20 @@ button, input, select { font: inherit; color: inherit; }
 .minimap.leaflet-container .leaflet-control-attribution { display: flex; align-items: center; gap: 4px; padding: 2px 5px; background: rgba(0, 0, 0, 0.65); color: #eee; }
 .minimap.leaflet-container .leaflet-control-attribution a { color: #9fd3ff; }
 .minimap .leaflet-control-attribution .google-logo { height: 16px; width: auto; vertical-align: middle; }
+/* Narrow windows: never squash the source switch or push the shadow toggle out of the dock. */
+.source-switch { flex: none; }
+.tp-readout { min-width: 0; overflow: hidden; }
+.tp-readout > span { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tp-readout > .tp-clock { flex: none; }
+@media (max-width: 900px) {
+  .tp-events { display: none; }
+  .topbar { gap: 6px; padding: 0 8px; }
+  .topbar select { max-width: 150px; }
+  .topbar .search-slot { min-width: 100px; }
+  .topbar .share { font-size: 0; }
+  .topbar .share::before { content: '分享'; font-size: 14px; }
+}
+@media (max-width: 640px) {
+  .topbar select { max-width: 110px; }
+  .topbar .search-slot { min-width: 80px; }
+}

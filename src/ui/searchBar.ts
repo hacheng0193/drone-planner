@@ -3,6 +3,25 @@ import { isGoogleMapsShortLink, parseCoordinates } from './coords';
 import { geocodeAddress, GeocodeError, type GeocodeResult } from './geocode';
 import { toast } from './toast';
 
+// Per-device display setting (like the preferred scene source), so it lives outside ProjectStore.
+const HELP_HIDDEN_KEY = 'dp:searchHelpHidden';
+
+function readHelpHidden(): boolean {
+  try {
+    return window.localStorage.getItem(HELP_HIDDEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeHelpHidden(hidden: boolean): void {
+  try {
+    window.localStorage.setItem(HELP_HIDDEN_KEY, hidden ? '1' : '0');
+  } catch {
+    // Forgetting the choice only means the help shows again next time.
+  }
+}
+
 export class SearchBar {
   private readonly input = el('input');
 
@@ -34,14 +53,19 @@ export class SearchBar {
       el('li', undefined, '貼到上方搜尋框並按 Enter。請勿使用「分享」產生的短網址。'),
     );
     body.append(maps, steps);
-    const helpToggle = el('button', 'search-help-toggle', '隱藏介紹');
+    const helpToggle = el('button', 'search-help-toggle');
     helpToggle.type = 'button';
     helpToggle.setAttribute('aria-controls', body.id);
-    helpToggle.setAttribute('aria-expanded', 'true');
-    helpToggle.addEventListener('click', () => {
-      body.hidden = !body.hidden;
+    const renderHelp = () => {
       helpToggle.textContent = body.hidden ? '顯示介紹' : '隱藏介紹';
       helpToggle.setAttribute('aria-expanded', String(!body.hidden));
+    };
+    body.hidden = readHelpHidden();
+    renderHelp();
+    helpToggle.addEventListener('click', () => {
+      body.hidden = !body.hidden;
+      writeHelpHidden(body.hidden);
+      renderHelp();
       helpToggle.blur();
     });
     help.append(body, helpToggle);
