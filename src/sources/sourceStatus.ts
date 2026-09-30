@@ -8,6 +8,8 @@ export function describeSourceError(e: unknown): string {
   if (/are blocked|API_KEY_SERVICE_BLOCKED/i.test(message)) return '金鑰的「API 限制」未包含 Map Tiles API';
   if (/referer|referrer/i.test(message)) return '金鑰的 HTTP referrer 限制不允許這個網址';
   if (/not valid|API_KEY_INVALID/i.test(message)) return 'API 金鑰無效';
+  if (/asset .*not allowed|asset .*not found/i.test(message) || statusCode === 404)
+    return 'Cesium ion 帳號無法存取此資產(請在 Cesium ion 的 Asset Depot 加入 Google Photorealistic 3D Tiles)';
   if (statusCode === 401) return 'Cesium ion token 無效或已過期(401)';
   if (statusCode === 429) return '已超過 API 配額(429)';
   return `伺服器回應 ${statusCode ?? '錯誤'}${message ? `:${message}` : ''}`;
@@ -22,8 +24,10 @@ function extractMessage(response: unknown): string {
       return body as string;
     }
   }
-  const error = (body as { error?: { message?: unknown; status?: unknown; details?: { reason?: unknown }[] } } | null)?.error;
-  const parts = [error?.message, error?.status, ...(error?.details ?? []).map((d) => d.reason)];
+  // Google nests {error:{message,status,details}}; Cesium ion returns {code,message} at the top level.
+  const top = body as { message?: unknown; error?: { message?: unknown; status?: unknown; details?: { reason?: unknown }[] } } | null;
+  const error = top?.error;
+  const parts = [top?.message, error?.message, error?.status, ...(error?.details ?? []).map((d) => d.reason)];
   return parts.filter((p): p is string => typeof p === 'string').join(' ');
 }
 

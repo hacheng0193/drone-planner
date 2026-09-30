@@ -4,10 +4,11 @@ import { createViewer, setSceneTime } from './engine/scene';
 import { hasWebGL2 } from './engine/support';
 import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
 import { DRONE_PROFILES } from './profiles/drones';
+import { GoogleIonSource } from './sources/googleIonSource';
 import { GoogleSource } from './sources/googleSource';
 import { OsmSource } from './sources/osmSource';
 import { loadBestSource, NoSceneSourceError, type SceneSource } from './sources/SceneSource';
-import { sourceStatuses, type SourceDescriptor } from './sources/sourceStatus';
+import { describeSourceError, sourceStatuses, type SourceDescriptor } from './sources/sourceStatus';
 import { AppStore, describeSaveError } from './state/appStore';
 import { loadOrCreateProject } from './state/bootstrap';
 import type { Shot, ViewState } from './state/project';
@@ -15,6 +16,7 @@ import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
 import { Filmstrip } from './ui/filmstrip';
 import { Minimap } from './ui/minimap/Minimap';
+import { createGoogleIonTiles } from './ui/minimap/googleIonTiles';
 import { createGoogleTiles, OSM_TILES, type MinimapTiles } from './ui/minimap/tiles';
 import { SearchBar } from './ui/searchBar';
 import { orderByPreference, readPreferredSource, writePreferredSource } from './ui/sourcePreference';
@@ -31,6 +33,7 @@ const env = {
 
 const SOURCE_DESCRIPTORS: SourceDescriptor[] = [
   { id: 'google', label: 'Google 寫實', missingReason: env.googleKey ? undefined : '未設定 VITE_GOOGLE_MAPS_KEY(.env.local)' },
+  { id: 'google-ion', label: 'Google(ion)', missingReason: env.ionToken ? undefined : '未設定 VITE_CESIUM_ION_TOKEN(.env.local)' },
   { id: 'osm', label: 'Cesium OSM', missingReason: env.ionToken ? undefined : '未設定 VITE_CESIUM_ION_TOKEN(.env.local)' },
 ];
 
@@ -43,7 +46,7 @@ function buildSources(preferred: string | null): SceneSource[] {
   };
   const sources: SceneSource[] = [];
   if (env.googleKey) sources.push(new GoogleSource(env.googleKey, onTileError));
-  if (env.ionToken) sources.push(new OsmSource(env.ionToken));
+  if (env.ionToken) sources.push(new GoogleIonSource(env.ionToken, onTileError), new OsmSource(env.ionToken));
   return orderByPreference(sources, preferred);
 }
 
@@ -120,13 +123,18 @@ async function main(): Promise<void> {
   });
 
   // The 2D map comes from the same provider as the 3D scene (Google ToS: no Google content on non-Google maps).
-  let minimapTiles: MinimapTiles | null = OSM_TILES;
-  if (loaded.source.id === 'google' && env.googleKey) {
-    minimapTiles = await createGoogleTiles(env.googleKey).catch((e: unknown) => {
-      toast(`小地圖無法使用:${(e as Error).message}(請確認金鑰已啟用 Map Tiles API)`, 'warn', 8000);
-      return null;
-    });
-  }
+  const googleTiles =
+    loaded.source.id === 'google' && env.googleKey
+      ? createGoogleTiles(env.googleKey)
+      : loaded.source.id === 'google-ion'
+        ? createGoogleIonTiles()
+        : null;
+  const minimapTiles: MinimapTiles | null = googleTiles
+    ? await googleTiles.catch((e: unknown) => {
+        toast(`小地圖無法使用 Google 2D 地圖:${describeSourceError(e)}`, 'warn', 8000);
+        return null;
+      })
+    : OSM_TILES;
   const minimap = minimapTiles ? new Minimap(stage, minimapTiles) : null;
 
   const capture = async () => {

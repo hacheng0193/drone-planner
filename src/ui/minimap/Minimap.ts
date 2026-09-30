@@ -32,7 +32,7 @@ export class Minimap {
 
     this.map = L.map(this.root, { zoomControl: true, keyboard: false, attributionControl: true, zoomSnap: 1 }).setView([0, 0], DEFAULT_ZOOM);
     this.map.attributionControl.setPrefix(false);
-    L.tileLayer(tiles.url, { maxZoom: tiles.maxZoom, attribution: tiles.attribution }).addTo(this.map);
+    (tiles.createLayer?.() ?? L.tileLayer(tiles.url, { maxZoom: tiles.maxZoom, attribution: tiles.attribution })).addTo(this.map);
 
     this.wedge = L.polygon([], { color: '#4cc2ff', weight: 1, fillOpacity: 0.25, interactive: false }).addTo(this.map);
     this.takeoff = L.circleMarker([0, 0], { radius: 5, color: '#ffd34d', weight: 2, fillOpacity: 0.6, interactive: false }).addTo(this.map);

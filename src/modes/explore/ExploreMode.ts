@@ -88,10 +88,16 @@ export class ExploreMode {
 
   applyView(v: ViewState): void {
     this.drone = initialDrone(v.lon, v.lat, v.height, v.heading, v.pitch);
-    this.takeoff = { lon: v.lon, lat: v.lat, groundHeight: null };
+    const takeoff: { lon: number; lat: number; groundHeight: number | null } = { lon: v.lon, lat: v.lat, groundHeight: null };
+    this.takeoff = takeoff;
     this.ground = undefined;
     this.lastSafe = { lon: v.lon, lat: v.lat };
     this.pendingAgl = null;
+    // The first per-frame sample may come from coarse tiles (hundreds of metres off in mountains);
+    // replace it with the most detailed ground once loaded, unless the view changed meanwhile.
+    void groundHeightMostDetailed(this.o.viewer, v.lon, v.lat).then((g) => {
+      if (g !== undefined && this.takeoff === takeoff) takeoff.groundHeight = g;
+    });
     this.lensIndex = v.lensIndex;
     this.aspect = v.aspect;
     this.layout();

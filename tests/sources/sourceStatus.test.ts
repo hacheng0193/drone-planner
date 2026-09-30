@@ -42,3 +42,10 @@ describe('sourceStatuses', () => {
     expect(sourceStatuses(both, 'google', {}).map((s) => s.state)).toEqual(['active', 'available']);
   });
 });
+
+describe('describeSourceError for Cesium ion', () => {
+  it('explains an ion asset the account cannot access', () => {
+    expect(describeSourceError({ statusCode: 404, response: '' })).toContain('Cesium ion');
+    expect(describeSourceError({ statusCode: 403, response: JSON.stringify({ code: 'Forbidden', message: 'Access to asset 2275207 is not allowed' }) })).toContain('Asset Depot');
+  });
+});

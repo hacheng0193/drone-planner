@@ -1,0 +1,36 @@
+import L from 'leaflet';
+
+type RequestImage = (x: number, y: number, level: number) => Promise<CanvasImageSource> | undefined;
+
+/** Cesium returns undefined when it cannot schedule a request this frame; keep asking for a while. */
+export async function loadTileImage(request: RequestImage, x: number, y: number, z: number, retries = 40, delayMs = 100): Promise<CanvasImageSource> {
+  for (let attempt = 0; attempt < retries; attempt++) {
+    const pending = request(x, y, z);
+    if (pending) return pending;
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
+  throw new Error('圖磚請求無法排程');
+}
+
+/** Leaflet layer that draws tiles from a Cesium imagery provider (Web Mercator, same XYZ scheme). */
+export function createProviderLayer(provider: { requestImage: RequestImage }, attribution: string, maxZoom: number): L.GridLayer {
+  const Layer = L.GridLayer.extend({
+    createTile(coords: L.Coords, done: L.DoneCallback) {
+      const tile = document.createElement('canvas');
+      const size = (this as L.GridLayer).getTileSize();
+      tile.width = size.x;
+      tile.height = size.y;
+      loadTileImage((x, y, level) => provider.requestImage(x, y, level), coords.x, coords.y, coords.z).then(
+        (img) => {
+          tile.getContext('2d')?.drawImage(img, 0, 0, size.x, size.y);
+          done(undefined, tile);
+        },
+        (e: Error) => done(e, tile),
+      );
+      return tile;
+    },
+  });
+  // L.Class.extend's typings drop the constructor signature.
+  const LayerCtor = Layer as unknown as new (options: L.GridLayerOptions) => L.GridLayer;
+  return new LayerCtor({ attribution, maxZoom });
+}

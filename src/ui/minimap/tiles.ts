@@ -11,6 +11,8 @@ export interface MinimapTiles {
   maxZoom: number;
   /** Providers whose attribution depends on the visible area (Google) supply this. */
   attributionFor?: (bounds: Bounds, zoom: number) => Promise<string>;
+  /** Tiles that cannot be expressed as a URL template (e.g. streamed through Cesium ion). */
+  createLayer?: () => import('leaflet').Layer;
 }
 
 type FetchLike = (url: string, init?: { method?: string; headers?: Record<string, string>; body?: string }) => Promise<{
