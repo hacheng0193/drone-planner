@@ -10,6 +10,8 @@ cp .env.example .env.local   # 填入金鑰
 npm run dev
 ```
 
+> 目前「Google 寫實(直連)」已暫停,寫實 3D 改走 Google(ion),只需要 Cesium ion token。要恢復直連時,取消 `src/main.ts` 中所有標記為 `[Google 直連停用]` 的註解。Google 金鑰現在只用於地址搜尋(選用)。
+
 ### 取得 Google 金鑰
 
 1. 在 Google Cloud Console 建立專案並綁定帳單(個人用量通常在免費額度內)。

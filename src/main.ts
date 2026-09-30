@@ -5,7 +5,8 @@ import { hasWebGL2 } from './engine/support';
 import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
 import { DRONE_PROFILES } from './profiles/drones';
 import { GoogleIonSource } from './sources/googleIonSource';
-import { GoogleSource } from './sources/googleSource';
+// [Google 直連停用] 暫時只用 Google(ion);要恢復時取消本檔所有標記為「Google 直連停用」的註解。
+// import { GoogleSource } from './sources/googleSource';
 import { OsmSource } from './sources/osmSource';
 import { loadBestSource, NoSceneSourceError, type SceneSource } from './sources/SceneSource';
 import { describeSourceError, sourceStatuses, type SourceDescriptor } from './sources/sourceStatus';
@@ -17,7 +18,9 @@ import { LocalProjectStore } from './storage/LocalProjectStore';
 import { Filmstrip } from './ui/filmstrip';
 import { Minimap } from './ui/minimap/Minimap';
 import { createGoogleIonTiles } from './ui/minimap/googleIonTiles';
-import { createGoogleTiles, OSM_TILES, type MinimapTiles } from './ui/minimap/tiles';
+import { OSM_TILES, type MinimapTiles } from './ui/minimap/tiles';
+// [Google 直連停用]
+// import { createGoogleTiles } from './ui/minimap/tiles';
 import { SearchBar } from './ui/searchBar';
 import { orderByPreference, readPreferredSource, writePreferredSource } from './ui/sourcePreference';
 import { TimePanel } from './ui/timePanel';
@@ -32,7 +35,8 @@ const env = {
 };
 
 const SOURCE_DESCRIPTORS: SourceDescriptor[] = [
-  { id: 'google', label: 'Google 寫實', missingReason: env.googleKey ? undefined : '未設定 VITE_GOOGLE_MAPS_KEY(.env.local)' },
+  // [Google 直連停用]
+  // { id: 'google', label: 'Google 寫實', missingReason: env.googleKey ? undefined : '未設定 VITE_GOOGLE_MAPS_KEY(.env.local)' },
   { id: 'google-ion', label: 'Google(ion)', missingReason: env.ionToken ? undefined : '未設定 VITE_CESIUM_ION_TOKEN(.env.local)' },
   { id: 'osm', label: 'Cesium OSM', missingReason: env.ionToken ? undefined : '未設定 VITE_CESIUM_ION_TOKEN(.env.local)' },
 ];
@@ -45,7 +49,8 @@ function buildSources(preferred: string | null): SceneSource[] {
     toast('部分 3D 圖磚載入失敗(可能是 API 配額或網路問題)', 'warn', 8000);
   };
   const sources: SceneSource[] = [];
-  if (env.googleKey) sources.push(new GoogleSource(env.googleKey, onTileError));
+  // [Google 直連停用]
+  // if (env.googleKey) sources.push(new GoogleSource(env.googleKey, onTileError));
   if (env.ionToken) sources.push(new GoogleIonSource(env.ionToken, onTileError), new OsmSource(env.ionToken));
   return orderByPreference(sources, preferred);
 }
@@ -126,11 +131,11 @@ async function main(): Promise<void> {
 
   // The 2D map comes from the same provider as the 3D scene (Google ToS: no Google content on non-Google maps).
   const googleTiles =
-    loaded.source.id === 'google' && env.googleKey
-      ? createGoogleTiles(env.googleKey)
-      : loaded.source.id === 'google-ion'
-        ? createGoogleIonTiles()
-        : null;
+    // [Google 直連停用]
+    // loaded.source.id === 'google' && env.googleKey
+    //   ? createGoogleTiles(env.googleKey)
+    //   :
+    loaded.source.id === 'google-ion' ? createGoogleIonTiles() : null;
   const minimapTiles: MinimapTiles | null = googleTiles
     ? await googleTiles.catch((e: unknown) => {
         toast(`小地圖無法使用 Google 2D 地圖:${describeSourceError(e)}`, 'warn', 8000);
