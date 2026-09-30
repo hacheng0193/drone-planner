@@ -1,0 +1,53 @@
+# 空拍預演
+
+起飛前,在寫實 3D 城市裡依機型畫角飛一遍,並依拍攝地的當地時間預覽日照與陰影。
+
+## 快速開始
+
+```bash
+npm install
+cp .env.example .env.local   # 填入金鑰
+npm run dev
+```
+
+### 取得 Google 金鑰
+
+1. 在 Google Cloud Console 建立專案並綁定帳單(個人用量通常在免費額度內)。
+2. 啟用 **Map Tiles API**(3D 場景必要)與 **Geocoding API**(地址搜尋,選用)。
+3. 建立 API key,並在「應用程式限制」設定 HTTP referrer,例如 `http://localhost:5173/*`;另外設定每日配額上限。
+4. 把 key 填入 `.env.local` 的 `VITE_GOOGLE_MAPS_KEY`。這個 key 會打包進前端,所以一定要設定 referrer 限制。
+
+選用:在 `VITE_CESIUM_ION_TOKEN` 填入 Cesium ion token,Google 載入失敗時會改用 OSM 建物 + 世界地形。
+
+## 操作
+
+鍵盤配置與 DJI 美國手(Mode 2)相同:WASD 就是左搖桿、方向鍵就是右搖桿。
+
+| 按鍵 | 功能 |
+| --- | --- |
+| W / S | 上升 / 下降(左搖桿) |
+| A / D | 左 / 右轉向(左搖桿) |
+| ↑ / ↓ | 前進 / 後退(右搖桿) |
+| ← / → | 左 / 右平移(右搖桿) |
+| Q / E、滾輪 | 雲台上仰 / 下壓 |
+| F | 收藏目前畫面 |
+| G | 三分構圖格線 |
+| V | 切換 16:9 / 4:3 |
+| C | 速度模式 C / N / S |
+| L | 切換鏡頭(多鏡頭機型) |
+
+也支援標準遊戲手把(同樣配置,LB/RB 控制雲台)。
+
+## 準確度
+
+預覽僅供參考:3D 模型有數公尺誤差,樹木與新建物可能缺漏,陰影只計算幾何、不含雲量。起飛前請確認當地法規與禁航區。
+
+## 開發
+
+```bash
+npm test          # 單元測試
+npm run typecheck
+npm run build
+```
+
+架構與規格:`docs/superpowers/specs/2026-09-30-drone-planner-design.md`
