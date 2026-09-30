@@ -1,0 +1,21 @@
+:root {
+  --fg: #e8ecf1;
+  --muted: #9aa4b2;
+  --accent: #4cc2ff;
+  --warn: #ff9f1a;
+  --panel: rgba(14, 18, 24, 0.82);
+  --border: rgba(255, 255, 255, 0.12);
+  font-family: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', sans-serif;
+  font-size: 14px;
+  color: var(--fg);
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; }
+#app { position: fixed; inset: 0; }
+#stage { position: absolute; top: 52px; left: 0; right: 0; bottom: 150px; overflow: hidden; background: #000; }
+#stage .cesium-viewer, #stage .cesium-widget { width: 100%; height: 100%; }
+#ui { position: absolute; inset: 0; pointer-events: none; }
+#ui > * { pointer-events: auto; }
+button, input, select { font: inherit; color: inherit; }
+.fatal { position: fixed; inset: 0; display: grid; place-content: center; gap: 8px; padding: 16px; text-align: center; color: var(--fg); background: #0b0d10; }
+.fatal h1 { font-size: 20px; margin: 0; }
+.fatal p { color: var(--muted); max-width: 520px; margin: 0; }
