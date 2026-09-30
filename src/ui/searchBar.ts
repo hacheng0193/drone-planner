@@ -1,5 +1,5 @@
 import { el } from '../util/dom';
-import { parseCoordinates } from './coords';
+import { isGoogleMapsShortLink, parseCoordinates } from './coords';
 import { geocodeAddress, GeocodeError, type GeocodeResult } from './geocode';
 import { toast } from './toast';
 
@@ -13,7 +13,8 @@ export class SearchBar {
   ) {
     const form = el('form', 'search');
     this.input.type = 'search';
-    this.input.placeholder = apiKey ? '搜尋地點或貼上座標(25.0339, 121.5645)' : '貼上座標(25.0339, 121.5645)';
+    this.input.placeholder = apiKey ? '搜尋地點、貼上座標或 Google Maps 網址' : '貼上座標或 Google Maps 網址';
+    this.input.title = '可貼上:座標(25.0339, 121.5645)或 Google Maps 網頁上的完整網址';
     form.append(this.input);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -25,6 +26,10 @@ export class SearchBar {
   private async submit(query: string): Promise<void> {
     if (!query.trim()) return;
     this.input.blur();
+    if (isGoogleMapsShortLink(query)) {
+      toast('分享短網址不含座標:請先在瀏覽器開啟這個連結,再複製網址列上的完整網址貼上', 'warn', 10000);
+      return;
+    }
     try {
       const result = await this.resolve(query);
       if (!result) {
