@@ -1,6 +1,7 @@
 import { DRONE_PROFILES } from '../profiles/drones';
 import type { SourceStatus } from '../sources/sourceStatus';
 import { el } from '../util/dom';
+import { ControlsHelp } from './controlsHelp';
 
 const ACCURACY_NOTE = '預覽僅供參考:3D 模型有數公尺誤差,樹木與新建物可能缺漏,陰影不含雲量與天氣。起飛前請確認當地法規與禁航區。';
 
@@ -26,6 +27,10 @@ export class TopBar {
     info.title = ACCURACY_NOTE;
     const root = el('header', 'topbar');
     root.append(el('div', 'brand', '空拍預演'), this.searchSlot, this.profileSelect, this.lensLabel, el('div', 'spacer'), this.sourceSwitch, info, this.shareButton);
+    // The help sits right after the info icon so both "how do I…" affordances are together.
+    const helpSlot = el('div');
+    info.after(helpSlot);
+    new ControlsHelp(helpSlot);
     parent.append(root);
   }
 

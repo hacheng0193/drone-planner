@@ -135,7 +135,11 @@ async function main(): Promise<void> {
         return null;
       })
     : OSM_TILES;
-  const minimap = minimapTiles ? new Minimap(stage, minimapTiles) : null;
+  const minimap = minimapTiles
+    ? new Minimap(stage, minimapTiles, (lat, lon) => {
+        void explore.teleport(lat, lon).then(() => toast('已更換起飛點'));
+      })
+    : null;
 
   const capture = async () => {
     try {

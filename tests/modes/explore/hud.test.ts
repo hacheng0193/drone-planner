@@ -62,3 +62,17 @@ describe('hudModel', () => {
     expect(hudModel(i).sunRelativeDeg).toBeCloseTo(-20, 9);
   });
 });
+
+describe('hudModel speeds', () => {
+  it('shows horizontal and signed vertical speed like DJI Fly', () => {
+    const i = base();
+    i.drone = { ...i.drone, vForward: 9, vRight: 12, vUp: 2.34 };
+    const m = hudModel(i);
+    expect(m.speedText).toBe('H.S 15.0 m/s');
+    expect(m.verticalSpeedText).toBe('V.S ↑2.3 m/s');
+    i.drone = { ...i.drone, vUp: -1.56 };
+    expect(hudModel(i).verticalSpeedText).toBe('V.S ↓1.6 m/s');
+    i.drone = { ...i.drone, vUp: 0.02 };
+    expect(hudModel(i).verticalSpeedText).toBe('V.S 0.0 m/s');
+  });
+});

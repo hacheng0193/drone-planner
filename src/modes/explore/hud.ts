@@ -17,6 +17,7 @@ export interface HudModel {
   aglText: string;
   distanceText: string;
   speedText: string;
+  verticalSpeedText: string;
   gimbalText: string;
   modeText: string;
   headingDeg: number;
@@ -28,6 +29,12 @@ export interface HudModel {
 
 const signedAngle = (deg: number) => normalizeDeg360(deg + 180) - 180;
 
+function verticalSpeed(vUp: number): string {
+  const v = Math.abs(vUp).toFixed(1);
+  if (v === '0.0') return 'V.S 0.0 m/s';
+  return `V.S ${vUp > 0 ? '↑' : '↓'}${v} m/s`;
+}
+
 export function hudModel(i: HudInput): HudModel {
   const h = i.takeoff.groundHeight === null ? null : i.drone.height - i.takeoff.groundHeight;
   const agl = i.ground === undefined ? null : i.drone.height - i.ground;
@@ -37,7 +44,8 @@ export function hudModel(i: HudInput): HudModel {
     heightText: h === null ? 'H --' : `H ${Math.round(h)} m`,
     aglText: agl === null ? 'AGL --' : `AGL ${Math.round(agl)} m`,
     distanceText: `D ${dist >= 1000 ? `${(dist / 1000).toFixed(2)} km` : `${Math.round(dist)} m`}`,
-    speedText: `${Math.hypot(i.drone.vForward, i.drone.vRight).toFixed(1)} m/s`,
+    speedText: `H.S ${Math.hypot(i.drone.vForward, i.drone.vRight).toFixed(1)} m/s`,
+    verticalSpeedText: verticalSpeed(i.drone.vUp),
     gimbalText: `雲台 ${Math.round(i.drone.gimbalPitch)}°`,
     modeText: SPEED_MODE_LABELS[i.speedMode],
     headingDeg: i.drone.heading,
@@ -63,13 +71,14 @@ export class Hud {
   private readonly agl = el('div', 'alt');
   private readonly dist = el('div');
   private readonly speed = el('div');
+  private readonly vspeed = el('div');
   private readonly gimbal = el('div');
   private readonly north: SVGGElement;
   private readonly sun: SVGGElement;
 
   constructor(stage: HTMLElement) {
     const stats = el('div', 'hud-stats');
-    stats.append(this.mode, this.alt, this.agl, this.dist, this.speed, this.gimbal, el('div', 'hud-warn', '⚠ 超過限高(僅提醒)'));
+    stats.append(this.mode, this.alt, this.agl, this.dist, this.speed, this.vspeed, this.gimbal, el('div', 'hud-warn', '⚠ 超過限高(僅提醒)'));
 
     const grid = el('div', 'hud-grid');
     grid.innerHTML = '<i style="left:33.333%"></i><i style="left:66.666%"></i><b style="top:33.333%"></b><b style="top:66.666%"></b>';
@@ -93,6 +102,7 @@ export class Hud {
     this.agl.textContent = m.aglText;
     this.dist.textContent = m.distanceText;
     this.speed.textContent = m.speedText;
+    this.vspeed.textContent = m.verticalSpeedText;
     this.gimbal.textContent = m.gimbalText;
     this.root.classList.toggle('over', m.overLimit);
     this.north.setAttribute('transform', `rotate(${(-m.headingDeg).toFixed(1)})`);

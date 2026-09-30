@@ -24,3 +24,20 @@ describe('loadTileImage', () => {
     await assertion;
   });
 });
+
+import { drawTile } from '../../src/ui/minimap/providerLayer';
+
+describe('drawTile', () => {
+  it('flips Cesium tiles (fetched with flipY for WebGL) back upright', () => {
+    const calls: string[] = [];
+    const ctx = {
+      save: () => calls.push('save'),
+      restore: () => calls.push('restore'),
+      translate: (x: number, y: number) => calls.push(`translate ${x} ${y}`),
+      scale: (x: number, y: number) => calls.push(`scale ${x} ${y}`),
+      drawImage: (_img: unknown, x: number, y: number, w: number, h: number) => calls.push(`draw ${x} ${y} ${w} ${h}`),
+    };
+    drawTile(ctx, {} as CanvasImageSource, 256, 256);
+    expect(calls).toEqual(['save', 'translate 0 256', 'scale 1 -1', 'draw 0 0 256 256', 'restore']);
+  });
+});

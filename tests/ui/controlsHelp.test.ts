@@ -1,0 +1,38 @@
+// @vitest-environment happy-dom
+import { describe, expect, it } from 'vitest';
+import { CONTROL_GROUPS, ControlsHelp } from '../../src/ui/controlsHelp';
+
+function setup() {
+  const parent = document.createElement('div');
+  document.body.append(parent);
+  new ControlsHelp(parent);
+  const button = parent.querySelector<HTMLButtonElement>('.controls-toggle')!;
+  const panel = parent.querySelector<HTMLElement>('.controls-panel')!;
+  return { button, panel };
+}
+
+describe('ControlsHelp', () => {
+  it('lists the Mode 2 flight keys and the feature keys', () => {
+    const keys = CONTROL_GROUPS.flatMap((g) => g.rows.map((r) => r.keys));
+    expect(keys).toEqual(expect.arrayContaining(['W / S', 'A / D', '↑ / ↓', '← / →', 'F', 'M']));
+  });
+
+  it('starts collapsed and expands on click', () => {
+    const { button, panel } = setup();
+    expect(panel.hidden).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    button.click();
+    expect(panel.hidden).toBe(false);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.textContent).toContain('上升 / 下降');
+    button.click();
+    expect(panel.hidden).toBe(true);
+  });
+
+  it('closes with Escape', () => {
+    const { button, panel } = setup();
+    button.click();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }));
+    expect(panel.hidden).toBe(true);
+  });
+});

@@ -15,7 +15,7 @@ export interface MinimapTelemetry {
 const DEFAULT_ZOOM = 16;
 const WEDGE_LENGTH_M = 250;
 
-/** North-up 2D map that follows the drone and shows where the camera is pointing. */
+/** North-up 2D map that follows the drone, shows where the camera points, and picks new takeoff spots. */
 export class Minimap {
   private readonly root = el('div', 'minimap');
   private readonly map: L.Map;
@@ -23,8 +23,15 @@ export class Minimap {
   private readonly takeoff: L.CircleMarker;
   private readonly drone: L.Marker;
   private readonly arrow = el('div', 'minimap-drone');
+  private readonly recenter = el('button', 'minimap-recenter', '⌖');
+  private following = true;
+  private last: MinimapTelemetry | null = null;
 
-  constructor(stage: HTMLElement, private readonly tiles: MinimapTiles) {
+  constructor(
+    stage: HTMLElement,
+    private readonly tiles: MinimapTiles,
+    private readonly onPickTakeoff: (lat: number, lon: number) => void,
+  ) {
     stage.append(this.root);
     // Keep the wheel for map zoom instead of the gimbal, and clicks off the flight controls.
     L.DomEvent.disableScrollPropagation(this.root);
@@ -39,13 +46,25 @@ export class Minimap {
     this.arrow.innerHTML = '<svg viewBox="-10 -10 20 20"><polygon points="0,-8 6,6 0,2 -6,6"></polygon></svg>';
     this.drone = L.marker([0, 0], { icon: L.divIcon({ className: 'minimap-drone-icon', html: this.arrow, iconSize: [20, 20] }), interactive: false }).addTo(this.map);
 
+    const size = el('button', 'minimap-size', '⤢');
+    size.title = '放大 / 縮小小地圖';
+    size.addEventListener('click', () => this.toggleSize());
+    this.recenter.title = '回到無人機位置';
+    this.recenter.hidden = true;
+    this.recenter.addEventListener('click', () => this.follow(true));
+    this.root.append(size, this.recenter);
+
+    // Dragging means "let me look around" — stop snapping back to the drone until asked.
+    this.map.on('dragstart', () => this.follow(false));
+    this.map.on('click', (e: L.LeafletMouseEvent) => this.promptTakeoff(e.latlng));
     if (tiles.attributionFor) this.map.on('moveend', () => void this.refreshAttribution());
   }
 
   update(t: MinimapTelemetry): void {
+    this.last = t;
     if (this.root.hidden) return;
     const center: L.LatLngTuple = [t.lat, t.lon];
-    this.map.setView(center, this.map.getZoom(), { animate: false });
+    if (this.following) this.map.setView(center, this.map.getZoom(), { animate: false });
     this.drone.setLatLng(center);
     this.arrow.style.transform = `rotate(${t.heading.toFixed(1)}deg)`;
     this.wedge.setLatLngs(fovWedge(t.lon, t.lat, t.heading, t.hfovRad, WEDGE_LENGTH_M));
@@ -55,6 +74,33 @@ export class Minimap {
   toggle(): void {
     this.root.hidden = !this.root.hidden;
     if (!this.root.hidden) this.map.invalidateSize();
+  }
+
+  private toggleSize(): void {
+    this.root.classList.toggle('large');
+    this.map.invalidateSize();
+  }
+
+  private follow(on: boolean): void {
+    this.following = on;
+    this.recenter.hidden = on;
+    if (on && this.last) this.update(this.last);
+  }
+
+  private promptTakeoff(latlng: L.LatLng): void {
+    // Hold the map still while the question is open, otherwise the pin scrolls away.
+    this.follow(false);
+    const box = el('div', 'takeoff-prompt');
+    const confirm = el('button', 'takeoff-confirm', '更換');
+    const cancel = el('button', 'takeoff-cancel', '取消');
+    box.append(el('div', undefined, '將起飛點改到這裡?'), el('div', 'takeoff-coords', `${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}`), confirm, cancel);
+    const popup = L.popup({ closeButton: false, autoPan: false }).setLatLng(latlng).setContent(box).openOn(this.map);
+    confirm.addEventListener('click', () => {
+      this.map.closePopup(popup);
+      this.follow(true);
+      this.onPickTakeoff(latlng.lat, latlng.lng);
+    });
+    cancel.addEventListener('click', () => this.map.closePopup(popup));
   }
 
   private lastAttribution = '';

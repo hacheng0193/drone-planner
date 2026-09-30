@@ -12,6 +12,19 @@ export async function loadTileImage(request: RequestImage, x: number, y: number,
   throw new Error('圖磚請求無法排程');
 }
 
+type TileContext = Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'translate' | 'scale'> & {
+  drawImage(image: CanvasImageSource, dx: number, dy: number, dw: number, dh: number): void;
+};
+
+/** Cesium loads imagery with flipY for WebGL textures, so tiles must be flipped back for a 2D canvas. */
+export function drawTile(ctx: TileContext, img: CanvasImageSource, width: number, height: number): void {
+  ctx.save();
+  ctx.translate(0, height);
+  ctx.scale(1, -1);
+  ctx.drawImage(img, 0, 0, width, height);
+  ctx.restore();
+}
+
 /** Leaflet layer that draws tiles from a Cesium imagery provider (Web Mercator, same XYZ scheme). */
 export function createProviderLayer(provider: { requestImage: RequestImage }, attribution: string, maxZoom: number): L.GridLayer {
   const Layer = L.GridLayer.extend({
@@ -22,7 +35,8 @@ export function createProviderLayer(provider: { requestImage: RequestImage }, at
       tile.height = size.y;
       loadTileImage((x, y, level) => provider.requestImage(x, y, level), coords.x, coords.y, coords.z).then(
         (img) => {
-          tile.getContext('2d')?.drawImage(img, 0, 0, size.x, size.y);
+          const ctx = tile.getContext('2d');
+          if (ctx) drawTile(ctx, img, size.x, size.y);
           done(undefined, tile);
         },
         (e: Error) => done(e, tile),
