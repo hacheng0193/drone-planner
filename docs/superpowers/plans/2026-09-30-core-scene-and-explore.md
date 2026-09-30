@@ -930,7 +930,7 @@ Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
   - `adjustGimbal(s, deltaDeg, gimbalRange): DroneState`;`clampToGround(height, groundHeight: number | undefined, minClearance = 0.5): number`;`nextSpeedMode(m): SpeedMode`
   - `keysToInput(pressed: ReadonlySet<string>): ControlInput`;`gamepadToInput(axes: readonly number[], buttons: readonly { pressed: boolean }[], deadzone = 0.12): ControlInput`;`combineInputs(a, b): ControlInput`;`interface TypingTargetLike { tagName?: string; isContentEditable?: boolean }`;`isTypingTarget(t: TypingTargetLike | null): boolean`
 
-鍵位(DJI 美國手 Mode 2 概念):W/S 前後、A/D 左右平移、Q/E 左右轉、Space 上升、Shift 下降、↑/↓ 雲台。手把標準對應:左搖桿 X = 轉向、左搖桿 Y = 升降、右搖桿 X = 平移、右搖桿 Y = 前後;RB = 雲台上、LB = 雲台下。
+鍵位與手把採同一套 DJI 美國手(Mode 2)配置:**WASD = 左搖桿**(W/S 升降、A/D 左右轉),**方向鍵 = 右搖桿**(↑/↓ 前後、←/→ 左右平移),Q/E(與滾輪)= 雲台上仰/下壓。手把標準對應:左搖桿 X = 轉向、左搖桿 Y = 升降、右搖桿 X = 平移、右搖桿 Y = 前後;RB = 雲台上、LB = 雲台下。
 
 - [ ] **Step 1: 寫失敗測試**
 
@@ -1038,12 +1038,15 @@ import { combineInputs, gamepadToInput, isTypingTarget, keysToInput } from '../.
 
 describe('control input', () => {
   it('maps keys to axes', () => {
-    expect(keysToInput(new Set(['KeyW', 'KeyD']))).toEqual({ forward: 1, right: 1, up: 0, yaw: 0, gimbal: 0 });
-    expect(keysToInput(new Set(['KeyW', 'KeyS'])).forward).toBe(0);
-    expect(keysToInput(new Set(['Space'])).up).toBe(1);
-    expect(keysToInput(new Set(['ShiftLeft'])).up).toBe(-1);
-    expect(keysToInput(new Set(['KeyQ'])).yaw).toBe(-1);
-    expect(keysToInput(new Set(['ArrowDown'])).gimbal).toBe(-1);
+    // WASD = left stick (throttle/yaw), arrows = right stick (pitch/roll), like DJI Mode 2.
+    expect(keysToInput(new Set(['KeyW', 'KeyD']))).toEqual({ forward: 0, right: 0, up: 1, yaw: 1, gimbal: 0 });
+    expect(keysToInput(new Set(['KeyS'])).up).toBe(-1);
+    expect(keysToInput(new Set(['KeyA'])).yaw).toBe(-1);
+    expect(keysToInput(new Set(['ArrowUp', 'ArrowRight']))).toEqual({ forward: 1, right: 1, up: 0, yaw: 0, gimbal: 0 });
+    expect(keysToInput(new Set(['ArrowUp', 'ArrowDown'])).forward).toBe(0);
+    expect(keysToInput(new Set(['ArrowLeft'])).right).toBe(-1);
+    expect(keysToInput(new Set(['KeyQ'])).gimbal).toBe(1);
+    expect(keysToInput(new Set(['KeyE'])).gimbal).toBe(-1);
   });
 
   it('maps a standard gamepad in Mode 2 with a deadzone', () => {
@@ -1206,11 +1209,14 @@ const axis = (pressed: ReadonlySet<string>, positive: string[], negative: string
 
 export function keysToInput(pressed: ReadonlySet<string>): ControlInput {
   return {
-    forward: axis(pressed, ['KeyW'], ['KeyS']),
-    right: axis(pressed, ['KeyD'], ['KeyA']),
-    up: axis(pressed, ['Space'], ['ShiftLeft', 'ShiftRight']),
-    yaw: axis(pressed, ['KeyE'], ['KeyQ']),
-    gimbal: axis(pressed, ['ArrowUp'], ['ArrowDown']),
+    // Left stick
+    up: axis(pressed, ['KeyW'], ['KeyS']),
+    yaw: axis(pressed, ['KeyD'], ['KeyA']),
+    // Right stick
+    forward: axis(pressed, ['ArrowUp'], ['ArrowDown']),
+    right: axis(pressed, ['ArrowRight'], ['ArrowLeft']),
+    // Gimbal dial
+    gimbal: axis(pressed, ['KeyQ'], ['KeyE']),
   };
 }
 
@@ -2669,7 +2675,7 @@ export async function groundHeightMostDetailed(viewer: Viewer, lon: number, lat:
 ```ts
 import { isTypingTarget, type TypingTargetLike } from './input';
 
-const MOVEMENT_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ShiftLeft', 'ShiftRight', 'ArrowUp', 'ArrowDown']);
+const MOVEMENT_CODES = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const ACTION_CODES = new Set(['KeyF', 'KeyG', 'KeyV', 'KeyC', 'KeyL']);
 /** Degrees of gimbal per wheel pixel (one notch ≈ 100 px ≈ 5°). */
 const WHEEL_DEG_PER_PX = 1 / 20;
@@ -2693,7 +2699,7 @@ export class KeyboardController {
 
   private readonly onKeyUp = (e: KeyboardEvent) => {
     this.pressed.delete(e.code);
-    // Stops Space from "clicking" a focused button on keyup.
+    // Keeps arrow keys from scrolling or moving focus.
     if (MOVEMENT_CODES.has(e.code) && !isTypingTarget(e.target as TypingTargetLike | null)) e.preventDefault();
   };
 
@@ -3089,11 +3095,11 @@ void main();
 Run: `npx vitest run && npm run typecheck` → Expected: 全部通過、無錯誤
 先清掉網址 hash 與 localStorage(DevTools → Application → Local Storage → 刪除 `dp:project:*`),再 `npm run dev`:
 1. 開啟後無人機懸停在台北 101 周邊約離地 30 m,畫面為 16:9 並上下/左右留黑邊,左下仍看得到 Google 歸屬。
-2. W/A/S/D、Q/E、空白/Shift 都能流暢移動;放開按鍵後會平滑減速。滾輪與 ↑/↓ 調整雲台俯仰。
-3. 一直按 Shift 下降:落到地面/屋頂附近就停住,不會穿進地面。
+2. W/S 升降、A/D 轉向(左搖桿);↑/↓ 前後、←/→ 平移(右搖桿)都能流暢移動,可同時按(例如 W + ↑ 邊爬升邊前進);放開按鍵後會平滑減速。滾輪與 Q/E 調整雲台俯仰。
+3. 一直按 S 下降:落到地面/屋頂附近就停住,不會穿進地面。
 4. 按 V 切換 4:3 ↔ 16:9,畫框比例改變;按 L(先在頂列選 Air 3)切換 24mm ↔ 70mm,畫角明顯變窄;頂列鏡頭文字同步更新。
 5. 按住 W 時切換到別的視窗再回來 → 無人機沒有持續往前飛(按鍵已釋放)。
-6. 點日期欄位輸入數字時無人機不動;在頂列的機型選單上按方向鍵不會讓雲台動。
+6. 點日期欄位輸入數字時無人機不動;在頂列的機型選單上按方向鍵只會切換選項,無人機不動;平常按方向鍵頁面不會捲動。
 7. 若有遊戲手把:左搖桿升降/轉向、右搖桿前後/平移。
 8. 飛一段後等 1 秒,網址出現 `#v=...`;複製網址在新分頁打開 → 回到同一個視角與時間。
 
@@ -3250,7 +3256,7 @@ export function hudModel(i: HudInput): HudModel {
   };
 }
 
-const HINT = 'WASD 移動 · Q/E 轉向 · 空白/Shift 升降 · 滾輪 雲台 · F 收藏 · G 格線 · V 比例 · C 速度 · L 鏡頭';
+const HINT = 'W/S 升降 · A/D 轉向 · 方向鍵 前後左右 · Q/E 或滾輪 雲台 · F 收藏 · G 格線 · V 比例 · C 速度 · L 鏡頭';
 
 const COMPASS_SVG = `<svg class="hud-compass" viewBox="-50 -50 100 100" aria-hidden="true">
   <circle class="ring" r="44"></circle>
@@ -3961,7 +3967,7 @@ Run: `npm run dev`
 3. 在 Air 3 的 70mm 鏡頭下收藏,切回 Mini 4 Pro 後點該縮圖 → 機型自動切回 Air 3、鏡頭為 70mm。
 4. 點 × 刪除收藏;重新整理頁面後,收藏清單仍在(已存檔)。
 5. 點「複製分享連結」→ 出現提示;在無痕視窗貼上 → 回到同一視角與時間(無痕視窗沒有收藏清單是正常的)。
-6. 在按鈕剛被點過的情況下按住空白鍵 → 無人機上升,不會重複觸發按鈕。
+6. 剛點過縮圖或按鈕後,直接按 W 與方向鍵 → 無人機照常飛行(焦點不會卡在按鈕上)。
 7. 模擬儲存空間已滿:在 DevTools console 執行 `for (let i = 0; i < 1000; i++) localStorage.setItem('fill' + i, 'x'.repeat(10000))`,再按 F 收藏 → 出現「本機儲存空間已滿」提示。驗證後執行 `for (let i = 0; i < 1000; i++) localStorage.removeItem('fill' + i)` 清除。
 
 - [ ] **Step 6: Commit**
@@ -4009,18 +4015,18 @@ npm run dev
 
 | 按鍵 | 功能 |
 | --- | --- |
-| W / S | 前進 / 後退 |
-| A / D | 左 / 右平移 |
-| Q / E | 左 / 右轉向 |
-| 空白 / Shift | 上升 / 下降 |
-| 滾輪、↑ / ↓ | 雲台俯仰 |
+| W / S | 上升 / 下降(左搖桿) |
+| A / D | 左 / 右轉向(左搖桿) |
+| ↑ / ↓ | 前進 / 後退(右搖桿) |
+| ← / → | 左 / 右平移(右搖桿) |
+| Q / E、滾輪 | 雲台上仰 / 下壓 |
 | F | 收藏目前畫面 |
 | G | 三分構圖格線 |
 | V | 切換 16:9 / 4:3 |
 | C | 速度模式 C / N / S |
 | L | 切換鏡頭(多鏡頭機型) |
 
-也支援標準遊戲手把(Mode 2:左搖桿升降/轉向、右搖桿前後/平移、LB/RB 雲台)。
+鍵盤配置與 DJI 美國手(Mode 2)相同:WASD 就是左搖桿、方向鍵就是右搖桿。也支援標準遊戲手把(同樣配置,LB/RB 控制雲台)。
 
 ## 準確度
 
