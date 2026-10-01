@@ -42,6 +42,7 @@ export function controlGroups(): ControlGroup[] {
         { keys: 'F', action: t('controls.save') },
         { keys: 'C', action: t('controls.speed') },
         { keys: 'M', action: t('controls.minimap') },
+        { keys: 'I', action: t('controls.stats') },
         { keys: t('controls.gamepadKey'), action: t('controls.gamepad') },
       ],
     },

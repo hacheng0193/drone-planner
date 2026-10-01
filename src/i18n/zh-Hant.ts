@@ -90,6 +90,8 @@ export const zhHant = {
   'welcome.placesTitle': '或直接飛到:',
   'welcome.start': '開始飛行',
   'welcome.helpTitle': '重看歡迎說明',
+  'touch.rotate': '請將手機轉為橫向以操控飛行',
+  'touch.dockOpen': '時間與收藏',
 
   'controls.button': '⌨ 操作說明',
   'controls.short': '按鍵',
@@ -109,6 +111,7 @@ export const zhHant = {
   'controls.save': '收藏目前畫面',
   'controls.speed': '速度模式 C / N / S',
   'controls.minimap': '顯示 / 隱藏小地圖',
+  'controls.stats': '切換飛行數據:完整 / 精簡 / 隱藏',
   'controls.gamepadKey': '手把',
   'controls.gamepad': '同 DJI 美國手;LB / RB 控制雲台',
 

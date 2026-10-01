@@ -27,6 +27,8 @@ import { OSM_TILES, type MinimapTiles } from './ui/minimap/tiles';
 import { SearchBar } from './ui/searchBar';
 import { Splash } from './ui/splash';
 import { markWelcomeSeen, shouldShowWelcome, Welcome } from './ui/welcome';
+import { isTouchDevice } from './modes/explore/touchControls';
+import { COLLAPSED_BOTTOM, CHROME } from './ui/layout';
 import { orderByPreference, readPreferredSource, writePreferredSource } from './ui/sourcePreference';
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
@@ -156,6 +158,8 @@ async function main(): Promise<void> {
     },
     (s) => toast(t('source.unusable', { label: s.label, reason: s.reason ?? t('source.unknownReason') }), 'warn', 8000),
   );
+  const touch = isTouchDevice();
+  document.body.classList.toggle('touch', touch);
   const dock = el('div', 'dock');
   const filmSlot = el('div');
   const timeSlot = el('div');
@@ -234,7 +238,28 @@ async function main(): Promise<void> {
     onCaptureKey: () => void capture(),
     onTelemetry: (t) => minimap?.update(t),
     onToggleMinimap: () => minimap?.toggle(),
+    touch,
   });
+
+  if (touch) {
+    // Short landscape phones: the dock starts collapsed so the 3D view keeps most of the screen.
+    let collapsed = window.innerHeight < 500;
+    const toggle = el('button', 'dock-toggle');
+    toggle.type = 'button';
+    toggle.tabIndex = -1;
+    const applyDock = () => {
+      dock.classList.toggle('collapsed', collapsed);
+      toggle.textContent = collapsed ? `▲ ${t('touch.dockOpen')}` : '▼';
+      toggle.setAttribute('aria-expanded', String(!collapsed));
+      explore.setChromeBottom(collapsed ? COLLAPSED_BOTTOM : CHROME.bottom);
+    };
+    toggle.addEventListener('click', () => {
+      collapsed = !collapsed;
+      applyDock();
+    });
+    dock.append(toggle);
+    applyDock();
+  }
 
   const gotoShot = (shot: Shot) => {
     if (shot.profileId !== store.get().droneProfileId && DRONE_PROFILES.some((p) => p.id === shot.profileId)) {

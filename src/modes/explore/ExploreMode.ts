@@ -10,6 +10,7 @@ import {
   resolveGround,
   settleSpawn,
   trustGround,
+  NO_INPUT,
   type DroneState,
   type SafeSpot,
   type SpeedMode,
@@ -20,13 +21,14 @@ import { t } from '../../i18n';
 import { getLens, getProfile, lensLabel, type DroneProfile, type Lens } from '../../profiles/drones';
 import type { AppStore } from '../../state/appStore';
 import { newShot, type Shot, type ViewState } from '../../state/project';
-import { stageRect } from '../../ui/layout';
+import { CHROME, stageRect } from '../../ui/layout';
 import type { MinimapTelemetry } from '../../ui/minimap/Minimap';
 import type { KeepTime } from '../../ui/timePanel';
 import { pollGamepadInput } from './gamepad';
 import { Hud, hudModel } from './hud';
 import { combineInputs, keysToInput } from './input';
 import { KeyboardController } from './keyboard';
+import { TouchControls } from './touchControls';
 import { LatestOnly } from '../../util/latestOnly';
 
 /** 國父紀念館廣場:開闊地面,正對台北 101 */
@@ -48,6 +50,8 @@ export interface ExploreOptions {
   onCaptureKey(): void;
   onTelemetry(t: MinimapTelemetry): void;
   onToggleMinimap(): void;
+  /** Show on-screen sticks and buttons (touch devices). */
+  touch: boolean;
 }
 
 export class ExploreMode {
@@ -65,11 +69,14 @@ export class ExploreMode {
   private lastSample = 0;
   private readonly keyboard: KeyboardController;
   private readonly hud: Hud;
+  private readonly touch: TouchControls | null;
+  private chromeBottom: number = CHROME.bottom;
 
   constructor(private readonly o: ExploreOptions) {
     o.viewer.scene.screenSpaceCameraController.enableInputs = false;
     this.keyboard = new KeyboardController(o.stage, (code) => this.onAction(code));
     this.hud = new Hud(o.stage);
+    this.touch = o.touch ? new TouchControls(o.stage, (code) => this.onAction(code)) : null;
     // preUpdate runs before Cesium checks camera changes and updates tiles for this frame, so the
     // new drone pose drives tile selection and camera.changed in the same frame.
     o.viewer.scene.preUpdate.addEventListener(() => this.frame());
@@ -185,6 +192,9 @@ export class ExploreMode {
       case 'KeyG':
         this.hud.toggleGrid();
         break;
+      case 'KeyI':
+        this.hud.cycleStats();
+        break;
       case 'KeyL':
         this.lensIndex = (this.lensIndex + 1) % this.profile.lenses.length;
         this.emitStatus();
@@ -199,7 +209,7 @@ export class ExploreMode {
     if (this.moves.busy) return;
 
     const range = this.profile.gimbalPitchRange;
-    const input = combineInputs(keysToInput(this.keyboard.pressed), pollGamepadInput());
+    const input = combineInputs(combineInputs(keysToInput(this.keyboard.pressed), pollGamepadInput()), this.touch?.input ?? NO_INPUT);
     let next = advanceDrone(this.drone, input, dt, this.speedMode, range);
     const wheel = this.keyboard.consumeWheelDegrees();
     if (wheel !== 0) next = adjustGimbal(next, wheel, range);
@@ -245,8 +255,14 @@ export class ExploreMode {
     });
   }
 
+  /** Height the bottom dock currently takes (it can be collapsed on touch devices). */
+  setChromeBottom(px: number): void {
+    this.chromeBottom = px;
+    this.layout();
+  }
+
   private layout(): void {
-    const r = stageRect(window.innerWidth, window.innerHeight, aspectRatio(this.aspect));
+    const r = stageRect(window.innerWidth, window.innerHeight, aspectRatio(this.aspect), this.chromeBottom);
     Object.assign(this.o.stage.style, {
       left: `${r.left}px`,
       top: `${r.top}px`,

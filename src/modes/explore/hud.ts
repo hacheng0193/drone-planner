@@ -63,15 +63,33 @@ const COMPASS_SVG = `<svg class="hud-compass" viewBox="-50 -50 100 100" aria-hid
   <polygon class="me" points="0,-14 8,8 0,3 -8,8"></polygon>
 </svg>`;
 
+export type StatsMode = 'full' | 'compact' | 'hidden';
+const STATS_ORDER: readonly StatsMode[] = ['full', 'compact', 'hidden'];
+const STATS_KEY = 'dp:hudStats';
+
+export function nextStatsMode(m: StatsMode): StatsMode {
+  return STATS_ORDER[(STATS_ORDER.indexOf(m) + 1) % STATS_ORDER.length];
+}
+
+function readStatsMode(): StatsMode {
+  try {
+    const v = window.localStorage.getItem(STATS_KEY);
+    return STATS_ORDER.find((m) => m === v) ?? 'full';
+  } catch {
+    return 'full';
+  }
+}
+
 export class Hud {
   private readonly root = el('div', 'hud');
   private readonly mode = el('div', 'mode');
   private readonly alt = el('div', 'alt');
   private readonly agl = el('div', 'alt');
-  private readonly dist = el('div');
+  private readonly dist = el('div', 'hud-extra');
   private readonly speed = el('div');
-  private readonly vspeed = el('div');
-  private readonly gimbal = el('div');
+  private readonly vspeed = el('div', 'hud-extra');
+  private readonly gimbal = el('div', 'hud-extra');
+  private statsMode: StatsMode = readStatsMode();
   private readonly north: SVGGElement;
   private readonly sun: SVGGElement;
 
@@ -93,6 +111,7 @@ export class Hud {
 
     this.root.append(grid, stats, svg, hint);
     stage.append(this.root);
+    this.applyStatsMode();
   }
 
   update(m: HudModel): void {
@@ -107,6 +126,21 @@ export class Hud {
     this.north.setAttribute('transform', `rotate(${(-m.headingDeg).toFixed(1)})`);
     this.sun.setAttribute('transform', `rotate(${m.sunRelativeDeg.toFixed(1)})`);
     this.sun.classList.toggle('below', m.sunBelowHorizon);
+  }
+
+  /** Full → compact (height and speed only) → hidden; remembered per device. */
+  cycleStats(): void {
+    this.statsMode = nextStatsMode(this.statsMode);
+    this.applyStatsMode();
+    try {
+      window.localStorage.setItem(STATS_KEY, this.statsMode);
+    } catch {
+      // Forgetting the choice only means the full readout shows again next time.
+    }
+  }
+
+  private applyStatsMode(): void {
+    for (const m of STATS_ORDER) this.root.classList.toggle(`stats-${m}`, m === this.statsMode);
   }
 
   toggleGrid(): void {

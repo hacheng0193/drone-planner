@@ -168,3 +168,33 @@ button, input, select { font: inherit; color: inherit; }
 .welcome-places button { padding: 6px 12px; background: #151a21; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
 .welcome-places button:hover, .welcome-places button:focus-visible { border-color: var(--accent); outline: none; }
 .welcome-start { width: 100%; padding: 10px; font-size: 15px; font-weight: 600; background: var(--accent); color: #031018; border: none; border-radius: 8px; cursor: pointer; }
+/* Touch devices: on-screen sticks live inside the stage, above the HUD. */
+.touch-controls { position: absolute; inset: 0; z-index: 7; display: none; pointer-events: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+body.touch .touch-controls { display: block; }
+.touch-stick { position: absolute; bottom: 34px; width: 120px; height: 120px; border-radius: 50%; background: rgba(255, 255, 255, 0.12); border: 2px solid rgba(255, 255, 255, 0.4); touch-action: none; pointer-events: auto; }
+.touch-stick-left { left: 20px; }
+.touch-stick-right { right: 20px; }
+.touch-knob { position: absolute; left: 34px; top: 34px; width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, 0.55); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5); pointer-events: none; }
+.touch-btns { position: absolute; display: flex; gap: 8px; }
+.touch-actions { left: 48px; top: 10px; flex-wrap: wrap; width: 82px; gap: 6px; }
+.touch-actions .touch-btn { width: 38px; height: 38px; border-radius: 19px; font-size: 15px; }
+.touch-gimbal { right: 150px; bottom: 34px; flex-direction: column; justify-content: flex-end; }
+.touch-btn { width: 44px; height: 44px; padding: 0; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.5); background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 17px; touch-action: none; pointer-events: auto; }
+.touch-btn.down { background: var(--accent); color: #031018; }
+.touch-gimbal .touch-btn { height: 56px; border-radius: 12px; }
+.touch-rotate { display: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max-content; max-width: 80%; padding: 8px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.6); text-align: center; }
+@media (orientation: portrait) {
+  body.touch .touch-rotate { display: block; }
+  body.touch .touch-stick, body.touch .touch-btns { display: none; }
+}
+body.touch .hud-hint { display: none; }
+@media (orientation: landscape) {
+  body.touch .hud-stats { left: 150px; bottom: 34px; font-size: 13px; }
+  body.touch .minimap:not(.large) { top: 12px; right: 108px; bottom: auto; width: 130px; height: 100px; }
+}
+.dock-toggle { display: none; }
+body.touch .dock-toggle { display: block; position: absolute; right: 8px; top: 3px; z-index: 2; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: #151a21; color: var(--fg); font-size: 13px; }
+.dock.collapsed { height: 30px; }
+.dock.collapsed > :not(.dock-toggle) { display: none; }
+.hud.stats-compact .hud-stats .mode, .hud.stats-compact .hud-stats .hud-extra { display: none; }
+.hud.stats-hidden .hud-stats > :not(.hud-warn) { display: none; }

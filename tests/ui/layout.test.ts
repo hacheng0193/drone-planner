@@ -15,3 +15,9 @@ describe('layout', () => {
     expect(stageRect(1920, 1200, 16 / 9)).toEqual({ width: 1774, height: 998, left: 73, top: 52 });
   });
 });
+
+describe('layout with a collapsed dock', () => {
+  it('gives the stage the extra height', () => {
+    expect(stageRect(667, 375, 16 / 9, 30)).toEqual({ width: 521, height: 293, left: 73, top: 52 });
+  });
+});

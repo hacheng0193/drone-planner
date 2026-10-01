@@ -92,6 +92,8 @@ export const en: Record<MessageKey, string> = {
   'welcome.placesTitle': 'Or fly straight to:',
   'welcome.start': 'Start flying',
   'welcome.helpTitle': 'Show the welcome guide',
+  'touch.rotate': 'Rotate your phone to landscape to fly',
+  'touch.dockOpen': 'Time & shots',
 
   'controls.button': '⌨ Controls',
   'controls.short': 'Keys',
@@ -111,6 +113,7 @@ export const en: Record<MessageKey, string> = {
   'controls.save': 'Save the current view',
   'controls.speed': 'Speed mode C / N / S',
   'controls.minimap': 'Show / hide minimap',
+  'controls.stats': 'Flight data: full / compact / hidden',
   'controls.gamepadKey': 'Gamepad',
   'controls.gamepad': 'DJI Mode 2 layout; LB / RB tilt the gimbal',
 
