@@ -3,7 +3,7 @@ import './styles.css';
 import { inject } from '@vercel/analytics';
 import { createViewer, setSceneTime } from './engine/scene';
 import { hasWebGL2 } from './engine/support';
-import { detectLang, readLang, setLang, t, writeLang } from './i18n';
+import { detectLang, getLang, readLang, setLang, t, writeLang } from './i18n';
 import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
 import { DRONE_PROFILES } from './profiles/drones';
 import { GoogleIonSource } from './sources/googleIonSource';
@@ -26,6 +26,7 @@ import { OSM_TILES, type MinimapTiles } from './ui/minimap/tiles';
 // import { createGoogleTiles } from './ui/minimap/tiles';
 import { SearchBar } from './ui/searchBar';
 import { Splash } from './ui/splash';
+import { markWelcomeSeen, shouldShowWelcome, Welcome } from './ui/welcome';
 import { orderByPreference, readPreferredSource, writePreferredSource } from './ui/sourcePreference';
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
@@ -268,8 +269,22 @@ async function main(): Promise<void> {
     }
   });
 
+  const welcome = new Welcome(ui, {
+    onPickPlace: (place) => {
+      const label = getLang() === 'en' ? place.en : place.zh;
+      void explore.teleport(place.lat, place.lon).then(() => toast(t('search.arrived', { label })));
+    },
+    onOpenControls: () => topbar.controlsHelp.open(),
+    onClose: () => markWelcomeSeen(storage),
+  });
+  topbar.welcomeButton.addEventListener('click', () => {
+    topbar.welcomeButton.blur();
+    welcome.show();
+  });
+
   await explore.start(initialView);
   splash?.dismiss();
+  if (shouldShowWelcome(storage, location.hash)) welcome.show();
 }
 
 void main();

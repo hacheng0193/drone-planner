@@ -80,6 +80,10 @@ export class ControlsHelp {
     parent.append(wrap);
   }
 
+  open(): void {
+    this.setOpen(true);
+  }
+
   private setOpen(open: boolean): void {
     this.panel.hidden = !open;
     this.button.setAttribute('aria-expanded', String(open));
