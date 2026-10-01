@@ -156,3 +156,15 @@ button, input, select { font: inherit; color: inherit; }
 .splash-status { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .splash-spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: splash-spin 0.9s linear infinite; }
 @keyframes splash-spin { to { transform: rotate(360deg); } }
+.topbar .welcome-help { flex: none; width: 26px; height: 26px; padding: 0; border-radius: 13px; font-weight: 600; }
+.welcome { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 16px; background: rgba(0, 0, 0, 0.55); }
+.welcome[hidden] { display: none; }
+.welcome-card { box-sizing: border-box; width: min(460px, 100%); max-height: 100%; overflow-y: auto; padding: 20px 22px; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+.welcome-card h2 { margin: 0 0 8px; font-size: 20px; }
+.welcome-card p { margin: 0 0 10px; color: var(--muted); line-height: 1.5; }
+.welcome-tips { margin: 0 0 8px; padding-left: 20px; line-height: 1.7; }
+.welcome-controls { margin-bottom: 6px; padding: 0; border: none; background: none; color: var(--accent); cursor: pointer; }
+.welcome-places { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.welcome-places button { padding: 6px 12px; background: #151a21; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; }
+.welcome-places button:hover, .welcome-places button:focus-visible { border-color: var(--accent); outline: none; }
+.welcome-start { width: 100%; padding: 10px; font-size: 15px; font-weight: 600; background: var(--accent); color: #031018; border: none; border-radius: 8px; cursor: pointer; }

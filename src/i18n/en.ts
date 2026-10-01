@@ -83,6 +83,16 @@ export const en: Record<MessageKey, string> = {
   'share.copied': 'Share link copied',
   'share.manual': 'Please copy the URL manually: {url}',
 
+  'welcome.title': 'Welcome to Drone Preview',
+  'welcome.intro': 'Before you fly, preview your shots in a photorealistic 3D city, with your drone’s field of view and the sun and shadows for the local time.',
+  'welcome.tip1': 'W / S climb and descend, A / D turn, arrow keys move',
+  'welcome.tip2': 'Drag the time slider at the bottom to watch the light change',
+  'welcome.tip3': 'Press F to save a view and jump back to it later',
+  'welcome.allControls': '⌨ All controls',
+  'welcome.placesTitle': 'Or fly straight to:',
+  'welcome.start': 'Start flying',
+  'welcome.helpTitle': 'Show the welcome guide',
+
   'controls.button': '⌨ Controls',
   'controls.short': 'Keys',
   'controls.leftStick': 'Left stick (WASD)',

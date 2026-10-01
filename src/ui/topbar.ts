@@ -9,6 +9,8 @@ const COFFEE_URL = 'https://www.buymeacoffee.com/hacisflying';
 export class TopBar {
   readonly searchSlot = el('div', 'search-slot');
   readonly shareButton = el('button', 'share', t('topbar.share'));
+  readonly welcomeButton = el('button', 'welcome-help', '?');
+  controlsHelp!: ControlsHelp;
   private readonly profileSelect = el('select');
   private readonly lensLabel = el('span', 'lens');
   private readonly sourceSwitch = el('div', 'source-switch');
@@ -43,7 +45,10 @@ export class TopBar {
     // The help sits right after the info icon so both "how do I…" affordances are together.
     const helpSlot = el('div');
     info.after(helpSlot);
-    new ControlsHelp(helpSlot);
+    this.controlsHelp = new ControlsHelp(helpSlot);
+    this.welcomeButton.title = t('welcome.helpTitle');
+    this.welcomeButton.setAttribute('aria-label', t('welcome.helpTitle'));
+    helpSlot.after(this.welcomeButton);
     parent.append(root);
   }
 

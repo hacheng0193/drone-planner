@@ -81,6 +81,16 @@ export const zhHant = {
   'share.copied': '已複製分享連結',
   'share.manual': '請手動複製網址:{url}',
 
+  'welcome.title': '歡迎來到空拍預演',
+  'welcome.intro': '起飛前,在寫實 3D 城市裡依機型畫角飛一遍,並依拍攝地的當地時間預覽日照與陰影。',
+  'welcome.tip1': 'W / S 升降、A / D 轉向,方向鍵前後左右移動',
+  'welcome.tip2': '拖曳底部的時間軸,看不同時刻的光影',
+  'welcome.tip3': '按 F 收藏畫面,之後可一鍵回到這個視角',
+  'welcome.allControls': '⌨ 完整操作說明',
+  'welcome.placesTitle': '或直接飛到:',
+  'welcome.start': '開始飛行',
+  'welcome.helpTitle': '重看歡迎說明',
+
   'controls.button': '⌨ 操作說明',
   'controls.short': '按鍵',
   'controls.leftStick': '左搖桿(WASD)',
