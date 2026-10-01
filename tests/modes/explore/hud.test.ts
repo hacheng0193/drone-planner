@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { initialDrone } from '../../../src/engine/drone';
 import { offsetLonLat } from '../../../src/engine/geo';
-import { hudModel, type HudInput } from '../../../src/modes/explore/hud';
+import { hudModel, nextStatsMode, type HudInput } from '../../../src/modes/explore/hud';
 
 const base = (): HudInput => ({
   drone: initialDrone(121.5645, 25.0339, 130),
@@ -74,5 +74,13 @@ describe('hudModel speeds', () => {
     expect(hudModel(i).verticalSpeedText).toBe('V.S ↓1.6 m/s');
     i.drone = { ...i.drone, vUp: 0.02 };
     expect(hudModel(i).verticalSpeedText).toBe('V.S 0.0 m/s');
+  });
+});
+
+describe('nextStatsMode', () => {
+  it('cycles full → compact → hidden → full', () => {
+    expect(nextStatsMode('full')).toBe('compact');
+    expect(nextStatsMode('compact')).toBe('hidden');
+    expect(nextStatsMode('hidden')).toBe('full');
   });
 });
