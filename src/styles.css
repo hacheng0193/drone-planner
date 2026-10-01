@@ -80,7 +80,7 @@ button, input, select { font: inherit; color: inherit; }
 .topbar .source-switch button.active { background: var(--accent); color: #031018; font-weight: 600; cursor: default; }
 .topbar .source-switch button.unavailable { color: var(--warn); opacity: 0.8; cursor: help; }
 .topbar .search-slot { min-width: 140px; }
-.topbar .share { white-space: nowrap; }
+.topbar .share, .topbar .lang-switch { white-space: nowrap; }
 @media (max-width: 1100px) {
   .topbar .brand, .topbar .lens { display: none; }
   .topbar .info { font-size: 0; }
@@ -113,7 +113,7 @@ button, input, select { font: inherit; color: inherit; }
 .topbar .controls-toggle { white-space: nowrap; }
 @media (max-width: 1100px) {
   .topbar .controls-toggle { font-size: 0; }
-  .topbar .controls-toggle::before { content: '按鍵'; font-size: 14px; }
+  .topbar .controls-toggle::before { content: attr(data-short); font-size: 14px; }
 }
 .film-item .thumb.card { width: 84px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .film-item .thumb.card strong { color: var(--fg); font-size: 13px; }
@@ -134,9 +134,19 @@ button, input, select { font: inherit; color: inherit; }
   .topbar select { max-width: 150px; }
   .topbar .search-slot { min-width: 100px; }
   .topbar .share { font-size: 0; }
-  .topbar .share::before { content: '分享'; font-size: 14px; }
+  .topbar .share::before { content: attr(data-short); font-size: 14px; }
 }
 @media (max-width: 640px) {
   .topbar select { max-width: 110px; }
   .topbar .search-slot { min-width: 80px; }
 }
+.splash { position: fixed; inset: 0; z-index: 100; display: grid; place-content: center; justify-items: center; gap: 22px; padding: 16px; text-align: center; background: #0b0d10; transition: opacity 0.35s; }
+.splash.done { opacity: 0; pointer-events: none; }
+.splash h1 { margin: 0; font-size: 26px; font-weight: 600; }
+.splash-prompt { margin: 0; color: var(--muted); }
+.splash-choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.splash-choices button { min-width: 150px; padding: 12px 22px; font-size: 16px; background: #151a21; border: 1px solid var(--border); border-radius: 10px; cursor: pointer; }
+.splash-choices button:hover, .splash-choices button:focus-visible { border-color: var(--accent); outline: none; }
+.splash-status { display: flex; align-items: center; gap: 10px; color: var(--muted); }
+.splash-spinner { width: 16px; height: 16px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: splash-spin 0.9s linear infinite; }
+@keyframes splash-spin { to { transform: rotate(360deg); } }

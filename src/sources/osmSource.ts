@@ -1,9 +1,12 @@
 import { createOsmBuildingsAsync, ImageryLayer, Ion, Terrain, type Viewer } from 'cesium';
+import { t } from '../i18n';
 import type { SceneSource } from './SceneSource';
 
 export class OsmSource implements SceneSource {
   readonly id = 'osm';
-  readonly label = 'OSM 建物(簡易)';
+  get label(): string {
+    return t('source.osm');
+  }
 
   constructor(private readonly ionToken: string) {}
 

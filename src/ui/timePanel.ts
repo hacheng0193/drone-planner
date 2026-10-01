@@ -1,7 +1,8 @@
 import { dayPhaseSegments, lightPhase, sunEvents, sunPosition } from '../engine/sun';
 import { timeZoneAt, utcToZoned, zonedToUtc, type LocalDateTime } from '../engine/time';
+import { t } from '../i18n';
 import { el } from '../util/dom';
-import { formatMinutes, PHASE_LABELS, phaseGradient } from './phases';
+import { formatMinutes, phaseLabel, phaseGradient } from './phases';
 
 /** When the location changes: keep the absolute instant, or keep the local clock time. */
 export type KeepTime = 'instant' | 'wallTime';
@@ -35,7 +36,7 @@ export class TimePanel {
     this.local = utcToZoned(initial, this.tz);
     this.dateInput.type = 'date';
     Object.assign(this.slider, { type: 'range', min: '0', max: '1435', step: '5' });
-    this.slider.setAttribute('aria-label', '拍攝時刻(當地時間)');
+    this.slider.setAttribute('aria-label', t('tp.shutterAria'));
 
     // Chrome fires change after each typed segment, so ignore half-typed years and keep focus
     // (the flight controls already ignore keys aimed at inputs).
@@ -61,7 +62,7 @@ export class TimePanel {
       button.type = 'button';
       let enabled = shadowControl.enabled;
       const render = () => {
-        button.textContent = `陰影：${enabled ? '開' : '關'}`;
+        button.textContent = t(enabled ? 'tp.shadowsOn' : 'tp.shadowsOff');
         button.setAttribute('aria-pressed', String(enabled));
       };
       button.addEventListener('click', () => {
@@ -110,7 +111,7 @@ export class TimePanel {
     this.slider.style.background = phaseGradient(dayPhaseSegments(this.local.date, this.tz, this.lat, this.lon));
     const ev = sunEvents(this.local.date, this.tz, this.lat, this.lon);
     const fmt = (m: number | null) => (m === null ? '--' : formatMinutes(m));
-    this.events.textContent = `日出 ${fmt(ev.sunrise)} · 日落 ${fmt(ev.sunset)}`;
+    this.events.textContent = t('tp.events', { sunrise: fmt(ev.sunrise), sunset: fmt(ev.sunset) });
   }
 
   private emit(): void {
@@ -120,7 +121,7 @@ export class TimePanel {
     // day) the chosen slider time does not exist and resolves to 01:30 or 03:30.
     const shown = utcToZoned(instant, this.tz);
     this.clock.textContent = `${shown.date} ${formatMinutes(shown.minutes)}(${this.tz})`;
-    this.sun.textContent = `☀ 方位 ${Math.round(s.azimuthDeg)}° · 高度 ${Math.round(s.altitudeDeg)}° · ${PHASE_LABELS[lightPhase(s.altitudeDeg)]}`;
+    this.sun.textContent = t('tp.sun', { az: Math.round(s.azimuthDeg), alt: Math.round(s.altitudeDeg), phase: phaseLabel(lightPhase(s.altitudeDeg)) });
     this.onChange(instant);
   }
 }

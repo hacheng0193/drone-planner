@@ -16,7 +16,8 @@ import {
 } from '../../engine/drone';
 import { applyDroneCamera, groundHeightAt, groundHeightMostDetailed, sceneSettled } from '../../engine/scene';
 import { sunPosition } from '../../engine/sun';
-import { getLens, getProfile, type DroneProfile, type Lens } from '../../profiles/drones';
+import { t } from '../../i18n';
+import { getLens, getProfile, lensLabel, type DroneProfile, type Lens } from '../../profiles/drones';
 import type { AppStore } from '../../state/appStore';
 import { newShot, type Shot, type ViewState } from '../../state/project';
 import { stageRect } from '../../ui/layout';
@@ -125,7 +126,7 @@ export class ExploreMode {
       // Unknown ground: wait high up (never inside a mountain) and drop down once it is sampled.
       this.drone = initialDrone(lon, lat, ground === undefined ? SAFE_WAIT_HEIGHT : ground + START_AGL, this.drone.heading);
       this.pendingAgl = ground === undefined ? START_AGL : null;
-      if (ground === undefined) this.o.onNotice('地面高度載入中,無人機會在取得高度後自動降到離地 30 m');
+      if (ground === undefined) this.o.onNotice(t('explore.groundLoading'));
       this.takeoff = { lon, lat, groundHeight: ground ?? null };
       this.ground = ground;
       this.lastSafe = { lon, lat };
@@ -159,7 +160,7 @@ export class ExploreMode {
   /** withThumbnail must be false for Google sources: Google Maps content may not be stored. */
   async captureShot(withThumbnail: boolean): Promise<Shot> {
     // Mid-teleport the camera shows the 10 km overview, not the drone's view.
-    if (this.moves.busy) throw new Error('正在移動到新地點,請稍候再收藏');
+    if (this.moves.busy) throw new Error(t('explore.captureBusy'));
     const thumbnail = withThumbnail ? await captureFrame(this.o.viewer) : undefined;
     const altAgl = this.ground === undefined ? null : this.drone.height - this.ground;
     return newShot(this.currentView(), altAgl, thumbnail);
@@ -257,6 +258,6 @@ export class ExploreMode {
   }
 
   private emitStatus(): void {
-    this.o.onStatus({ lensLabel: this.lens.label, aspect: this.aspect });
+    this.o.onStatus({ lensLabel: lensLabel(this.lens), aspect: this.aspect });
   }
 }

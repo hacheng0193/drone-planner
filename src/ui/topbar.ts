@@ -1,18 +1,18 @@
+import { getLang, t, type Lang } from '../i18n';
 import { DRONE_PROFILES } from '../profiles/drones';
 import type { SourceStatus } from '../sources/sourceStatus';
 import { el } from '../util/dom';
 import { ControlsHelp } from './controlsHelp';
 
-const ACCURACY_NOTE = '預覽僅供參考:3D 模型有數公尺誤差,樹木與新建物可能缺漏,陰影不含雲量與天氣。起飛前請確認當地法規與禁航區。';
-
 export class TopBar {
   readonly searchSlot = el('div', 'search-slot');
-  readonly shareButton = el('button', 'share', '複製分享連結');
+  readonly shareButton = el('button', 'share', t('topbar.share'));
   private readonly profileSelect = el('select');
   private readonly lensLabel = el('span', 'lens');
   private readonly sourceSwitch = el('div', 'source-switch');
 
-  constructor(parent: HTMLElement, profileId: string, onProfileChange: (id: string) => void) {
+  constructor(parent: HTMLElement, profileId: string, onProfileChange: (id: string) => void, onLangChange: (lang: Lang) => void) {
+    this.shareButton.dataset.short = t('topbar.shareShort');
     for (const p of DRONE_PROFILES) {
       const option = el('option', undefined, p.name);
       option.value = p.id;
@@ -23,10 +23,14 @@ export class TopBar {
       onProfileChange(this.profileSelect.value);
       this.profileSelect.blur();
     });
-    const info = el('span', 'info', 'ⓘ 準確度');
-    info.title = ACCURACY_NOTE;
+    const info = el('span', 'info', t('topbar.accuracy'));
+    info.title = t('topbar.accuracyNote');
+    const other: Lang = getLang() === 'en' ? 'zh-Hant' : 'en';
+    const langButton = el('button', 'lang-switch', t('lang.switchTo'));
+    langButton.title = t('lang.switchTitle');
+    langButton.addEventListener('click', () => onLangChange(other));
     const root = el('header', 'topbar');
-    root.append(el('div', 'brand', '空拍預演'), this.searchSlot, this.profileSelect, this.lensLabel, el('div', 'spacer'), this.sourceSwitch, info, this.shareButton);
+    root.append(el('div', 'brand', t('app.title')), this.searchSlot, this.profileSelect, this.lensLabel, el('div', 'spacer'), this.sourceSwitch, info, langButton, this.shareButton);
     // The help sits right after the info icon so both "how do I…" affordances are together.
     const helpSlot = el('div');
     info.after(helpSlot);
@@ -41,16 +45,16 @@ export class TopBar {
   /** Segmented map-source switch; unavailable sources stay visible with the reason. */
   setSources(statuses: readonly SourceStatus[], onPick: (id: string) => void, onUnavailable: (s: SourceStatus) => void): void {
     this.sourceSwitch.setAttribute('role', 'group');
-    this.sourceSwitch.setAttribute('aria-label', '3D 地圖來源');
+    this.sourceSwitch.setAttribute('aria-label', t('source.groupLabel'));
     this.sourceSwitch.replaceChildren(
       ...statuses.map((s) => {
         const b = el('button', `src ${s.state}`, s.state === 'unavailable' ? `⚠ ${s.label}` : s.label);
         b.setAttribute('aria-pressed', String(s.state === 'active'));
         if (s.state === 'unavailable') {
           b.setAttribute('aria-disabled', 'true');
-          b.title = `無法使用:${s.reason ?? ''}`;
+          b.title = t('source.unavailableTitle', { reason: s.reason ?? '' });
         } else {
-          b.title = s.state === 'active' ? '目前使用中' : '切換到這個來源(會重新載入頁面)';
+          b.title = t(s.state === 'active' ? 'source.activeTitle' : 'source.switchTitle');
         }
         b.addEventListener('click', () => {
           b.blur();

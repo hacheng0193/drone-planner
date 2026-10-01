@@ -1,9 +1,12 @@
 import { createGooglePhotorealistic3DTileset, type Viewer } from 'cesium';
+import { t } from '../i18n';
 import type { SceneSource } from './SceneSource';
 
 export class GoogleSource implements SceneSource {
   readonly id = 'google';
-  readonly label = 'Google 寫實 3D';
+  get label(): string {
+    return t('source.googleDirect');
+  }
 
   constructor(
     private readonly apiKey: string,

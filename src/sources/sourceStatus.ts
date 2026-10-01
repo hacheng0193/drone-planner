@@ -1,18 +1,21 @@
+import { t } from '../i18n';
+
 /** Turns a scene-loading failure (Cesium RequestErrorEvent, Error, …) into a reason a person can act on. */
 export function describeSourceError(e: unknown): string {
   if (e instanceof Error) return e.message;
-  if (typeof e !== 'object' || e === null || !('statusCode' in e)) return '未知錯誤';
+  if (typeof e !== 'object' || e === null || !('statusCode' in e)) return t('err.unknown');
   const { statusCode, response } = e as { statusCode?: number; response?: unknown };
   const message = extractMessage(response);
-  if (/has not been used|is disabled|SERVICE_DISABLED/i.test(message)) return 'Google Cloud 專案尚未啟用 Map Tiles API';
-  if (/are blocked|API_KEY_SERVICE_BLOCKED/i.test(message)) return '金鑰的「API 限制」未包含 Map Tiles API';
-  if (/referer|referrer/i.test(message)) return '金鑰的 HTTP referrer 限制不允許這個網址';
-  if (/not valid|API_KEY_INVALID/i.test(message)) return 'API 金鑰無效';
+  if (/has not been used|is disabled|SERVICE_DISABLED/i.test(message)) return t('err.mapTilesDisabled');
+  if (/are blocked|API_KEY_SERVICE_BLOCKED/i.test(message)) return t('err.keyBlocked');
+  if (/referer|referrer/i.test(message)) return t('err.referrer');
+  if (/not valid|API_KEY_INVALID/i.test(message)) return t('err.keyInvalid');
   if (/asset .*not allowed|asset .*not found/i.test(message) || statusCode === 404)
-    return 'Cesium ion 帳號無法存取此資產(請在 Cesium ion 的 Asset Depot 加入 Google Photorealistic 3D Tiles)';
-  if (statusCode === 401) return 'Cesium ion token 無效或已過期(401)';
-  if (statusCode === 429) return '已超過 API 配額(429)';
-  return `伺服器回應 ${statusCode ?? '錯誤'}${message ? `:${message}` : ''}`;
+    return t('err.ionAsset');
+  if (statusCode === 401) return t('err.ion401');
+  if (statusCode === 429) return t('err.quota');
+  const status = statusCode ?? '?';
+  return message ? t('err.serverDetail', { status, message }) : t('err.server', { status });
 }
 
 function extractMessage(response: unknown): string {

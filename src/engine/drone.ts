@@ -16,7 +16,6 @@ export const SPEED_LIMITS: Record<SpeedMode, SpeedLimits> = {
   sport: { horizontal: 25, up: 8, down: 6, yawDegPerSec: 120 },
 };
 
-export const SPEED_MODE_LABELS: Record<SpeedMode, string> = { cine: 'C 平穩', normal: 'N 一般', sport: 'S 運動' };
 
 const SPEED_ORDER: SpeedMode[] = ['cine', 'normal', 'sport'];
 

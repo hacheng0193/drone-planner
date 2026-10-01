@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { CONTROL_GROUPS, ControlsHelp } from '../../src/ui/controlsHelp';
+import { controlGroups, ControlsHelp } from '../../src/ui/controlsHelp';
 
 function setup() {
   const parent = document.createElement('div');
@@ -13,7 +13,7 @@ function setup() {
 
 describe('ControlsHelp', () => {
   it('lists the Mode 2 flight keys and the feature keys', () => {
-    const keys = CONTROL_GROUPS.flatMap((g) => g.rows.map((r) => r.keys));
+    const keys = controlGroups().flatMap((g) => g.rows.map((r) => r.keys));
     expect(keys).toEqual(expect.arrayContaining(['W / S', 'A / D', '↑ / ↓', '← / →', 'F', 'M']));
   });
 

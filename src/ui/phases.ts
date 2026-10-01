@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { LightPhase, PhaseSegment } from '../engine/sun';
 
 export const PHASE_COLORS: Record<LightPhase, string> = {
@@ -7,12 +8,7 @@ export const PHASE_COLORS: Record<LightPhase, string> = {
   day: '#8fd3ff',
 };
 
-export const PHASE_LABELS: Record<LightPhase, string> = {
-  night: '夜間',
-  blue: '藍調時刻',
-  golden: '黃金時刻',
-  day: '白天',
-};
+export const phaseLabel = (phase: LightPhase): string => t(`phase.${phase}`);
 
 const pct = (minutes: number) => `${((minutes / 1440) * 100).toFixed(2)}%`;
 

@@ -1,4 +1,5 @@
 import type { Viewer } from 'cesium';
+import { t } from '../i18n';
 
 /** Grabs the next rendered frame as a small JPEG (read inside postRender, while the WebGL buffer is valid). */
 export function captureFrame(viewer: Viewer, maxWidth = 320, quality = 0.75): Promise<string> {
@@ -13,7 +14,7 @@ export function captureFrame(viewer: Viewer, maxWidth = 320, quality = 0.75): Pr
         out.width = Math.round(src.width * scale);
         out.height = Math.round(src.height * scale);
         const ctx = out.getContext('2d');
-        if (!ctx) throw new Error('無法建立 2D 畫布');
+        if (!ctx) throw new Error(t('capture.noCanvas'));
         ctx.drawImage(src, 0, 0, out.width, out.height);
         resolve(out.toDataURL('image/jpeg', quality));
       } catch (e) {

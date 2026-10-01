@@ -1,3 +1,5 @@
+import { getLang, t } from '../i18n';
+
 export interface GeocodeResult {
   lat: number;
   lon: number;
@@ -25,7 +27,7 @@ export type FetchLike = (url: string) => Promise<{ ok: boolean; status: number; 
 export function parseGeocodeResponse(json: unknown): GeocodeResult | null {
   const r = (json ?? {}) as RawGeocode;
   if (r.status === 'ZERO_RESULTS') return null;
-  if (r.status !== 'OK') throw new GeocodeError(r.status ?? 'INVALID', r.error_message ?? `地理編碼失敗(${r.status ?? '未知錯誤'})`);
+  if (r.status !== 'OK') throw new GeocodeError(r.status ?? 'INVALID', r.error_message ?? t('geocode.failed', { status: r.status ?? t('geocode.unknownStatus') }));
   const first = r.results?.[0];
   const loc = first?.geometry?.location;
   if (!first || typeof loc?.lat !== 'number' || typeof loc.lng !== 'number') return null;
@@ -33,8 +35,8 @@ export function parseGeocodeResponse(json: unknown): GeocodeResult | null {
 }
 
 export async function geocodeAddress(query: string, apiKey: string, fetchFn: FetchLike = fetch): Promise<GeocodeResult | null> {
-  const params = new URLSearchParams({ address: query, key: apiKey, language: 'zh-TW' });
+  const params = new URLSearchParams({ address: query, key: apiKey, language: getLang() === 'en' ? 'en' : 'zh-TW' });
   const res = await fetchFn(`https://maps.googleapis.com/maps/api/geocode/json?${params}`);
-  if (!res.ok) throw new GeocodeError(`HTTP_${res.status}`, `地理編碼服務回應 ${res.status}`);
+  if (!res.ok) throw new GeocodeError(`HTTP_${res.status}`, t('geocode.http', { status: res.status }));
   return parseGeocodeResponse(await res.json());
 }

@@ -1,8 +1,15 @@
+import { getLang, t } from '../../i18n';
+
 export interface Bounds {
   north: number;
   south: number;
   east: number;
   west: number;
+}
+
+/** Label language (and the region that goes with it) for Google 2D map tiles. */
+export function googleLanguage(): { language: string; region: string } {
+  return getLang() === 'en' ? { language: 'en-US', region: 'US' } : { language: 'zh-TW', region: 'TW' };
 }
 
 export interface MinimapTiles {
@@ -34,11 +41,11 @@ export async function createGoogleTiles(apiKey: string, fetchFn: FetchLike = fet
   const res = await fetchFn(`${GOOGLE}/v1/createSession?key=${encodeURIComponent(apiKey)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ mapType: 'roadmap', language: 'zh-TW', region: 'TW' }),
+    body: JSON.stringify({ mapType: 'roadmap', ...googleLanguage() }),
   });
-  if (!res.ok) throw new Error(`Google 2D 地圖工作階段建立失敗(${res.status})`);
+  if (!res.ok) throw new Error(t('err.googleSession', { status: res.status }));
   const { session } = (await res.json()) as { session?: string };
-  if (!session) throw new Error('Google 2D 地圖工作階段回應缺少 session');
+  if (!session) throw new Error(t('err.googleSessionMissing'));
   const auth = `session=${encodeURIComponent(session)}&key=${encodeURIComponent(apiKey)}`;
   return {
     url: `${GOOGLE}/v1/2dtiles/{z}/{x}/{y}?${auth}`,

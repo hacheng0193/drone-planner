@@ -1,7 +1,7 @@
 import { Google2DImageryProvider } from 'cesium';
 import { GOOGLE_LOGO_HTML, googleAttributionHtml, lonLatToTile } from './attribution';
 import { createProviderLayer } from './providerLayer';
-import type { MinimapTiles } from './tiles';
+import { googleLanguage, type MinimapTiles } from './tiles';
 
 /** Google 2D roadmap in the Cesium ion Asset Depot (pairs with Google 3D tiles streamed through ion). */
 export const GOOGLE_2D_ION_ASSET = 3830184;
@@ -12,8 +12,7 @@ export async function createGoogleIonTiles(): Promise<MinimapTiles> {
     // Typed as string in Cesium's d.ts; it only ends up in the endpoint URL.
     assetId: String(GOOGLE_2D_ION_ASSET),
     mapType: 'roadmap',
-    language: 'zh-TW',
-    region: 'TW',
+    ...googleLanguage(),
   });
   return {
     url: '',

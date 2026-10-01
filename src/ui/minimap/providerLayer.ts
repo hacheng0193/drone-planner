@@ -1,4 +1,5 @@
 import L from 'leaflet';
+import { t } from '../../i18n';
 
 type RequestImage = (x: number, y: number, level: number) => Promise<CanvasImageSource> | undefined;
 
@@ -9,7 +10,7 @@ export async function loadTileImage(request: RequestImage, x: number, y: number,
     if (pending) return pending;
     await new Promise((resolve) => setTimeout(resolve, delayMs));
   }
-  throw new Error('圖磚請求無法排程');
+  throw new Error(t('err.tileSchedule'));
 }
 
 type TileContext = Pick<CanvasRenderingContext2D, 'save' | 'restore' | 'translate' | 'scale'> & {

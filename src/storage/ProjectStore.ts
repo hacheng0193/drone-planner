@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import type { Project } from '../state/project';
 
 export interface ProjectSummary {
@@ -17,7 +18,7 @@ export interface ProjectStore {
 
 export class StorageFullError extends Error {
   constructor() {
-    super('本機儲存空間已滿');
+    super(t('storage.full'));
     this.name = 'StorageFullError';
   }
 }

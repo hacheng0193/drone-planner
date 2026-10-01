@@ -3,13 +3,14 @@ import './styles.css';
 import { inject } from '@vercel/analytics';
 import { createViewer, setSceneTime } from './engine/scene';
 import { hasWebGL2 } from './engine/support';
+import { detectLang, readLang, setLang, t, writeLang } from './i18n';
 import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
 import { DRONE_PROFILES } from './profiles/drones';
 import { GoogleIonSource } from './sources/googleIonSource';
 // [Google 直連停用] 暫時只用 Google(ion);要恢復時取消本檔所有標記為「Google 直連停用」的註解。
 // import { GoogleSource } from './sources/googleSource';
 import { OsmSource } from './sources/osmSource';
-import { loadBestSource, NoSceneSourceError, type SceneSource } from './sources/SceneSource';
+import { describeFallback, loadBestSource, NoSceneSourceError, type SceneSource } from './sources/SceneSource';
 import { describeSourceError, sourceStatuses, type SourceDescriptor } from './sources/sourceStatus';
 import { AppStore, describeSaveError } from './state/appStore';
 import { loadOrCreateProject } from './state/bootstrap';
@@ -24,6 +25,7 @@ import { OSM_TILES, type MinimapTiles } from './ui/minimap/tiles';
 // [Google 直連停用]
 // import { createGoogleTiles } from './ui/minimap/tiles';
 import { SearchBar } from './ui/searchBar';
+import { Splash } from './ui/splash';
 import { orderByPreference, readPreferredSource, writePreferredSource } from './ui/sourcePreference';
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
@@ -36,19 +38,23 @@ const env = {
   ionToken: import.meta.env.VITE_CESIUM_ION_TOKEN?.trim() || undefined,
 };
 
-const SOURCE_DESCRIPTORS: SourceDescriptor[] = [
-  // [Google 直連停用]
-  // { id: 'google', label: 'Google 寫實', missingReason: env.googleKey ? undefined : '未設定 VITE_GOOGLE_MAPS_KEY(.env.local)' },
-  { id: 'google-ion', label: 'Google(ion)', missingReason: env.ionToken ? undefined : '未設定 VITE_CESIUM_ION_TOKEN(.env.local)' },
-  { id: 'osm', label: 'Cesium OSM', missingReason: env.ionToken ? undefined : '未設定 VITE_CESIUM_ION_TOKEN(.env.local)' },
-];
+// Built on demand: the labels depend on the UI language, which is only known after startup.
+function sourceDescriptors(): SourceDescriptor[] {
+  const missingIon = env.ionToken ? undefined : t('source.missingIon');
+  return [
+    // [Google 直連停用]
+    // { id: 'google', label: 'Google 寫實', missingReason: env.googleKey ? undefined : '未設定 VITE_GOOGLE_MAPS_KEY(.env.local)' },
+    { id: 'google-ion', label: t('source.googleIonShort'), missingReason: missingIon },
+    { id: 'osm', label: t('source.osmShort'), missingReason: missingIon },
+  ];
+}
 
 function buildSources(preferred: string | null): SceneSource[] {
   let tileErrorShown = false;
   const onTileError = () => {
     if (tileErrorShown) return;
     tileErrorShown = true;
-    toast('部分 3D 圖磚載入失敗(可能是 API 配額或網路問題)', 'warn', 8000);
+    toast(t('tile.error'), 'warn', 8000);
   };
   const sources: SceneSource[] = [];
   // [Google 直連停用]
@@ -57,11 +63,16 @@ function buildSources(preferred: string | null): SceneSource[] {
   return orderByPreference(sources, preferred);
 }
 
+const describeFailures = (errors: Record<string, unknown>): Record<string, string> =>
+  Object.fromEntries(Object.entries(errors).map(([id, e]) => [id, describeSourceError(e)]));
+
 function describeUnavailable(failures: Record<string, string>): string {
-  return sourceStatuses(SOURCE_DESCRIPTORS, null, failures)
-    .map((s) => `${s.label}:${s.reason ?? '未嘗試'}`)
-    .join(';');
+  return sourceStatuses(sourceDescriptors(), null, failures)
+    .map((s) => `${s.label}:${s.reason ?? t('source.notTried')}`)
+    .join(t('sep'));
 }
+
+const nextPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
 const SHADOWS_KEY = 'dp:shadows';
 
@@ -69,27 +80,47 @@ async function main(): Promise<void> {
   // Initialize Vercel Web Analytics
   inject();
 
+  // Site storage can be blocked (privacy settings); fall back to memory instead of failing to start.
+  const { storage, persistent } = resolveStorage(() => window.localStorage);
+  const storedLang = readLang(storage);
+  setLang(storedLang ?? detectLang());
   if (!hasWebGL2()) {
-    showFatal('此瀏覽器不支援 WebGL2', '請使用最新版 Chrome、Edge、Safari 或 Firefox,並確認已開啟硬體加速。');
+    showFatal(t('fatal.noWebgl.title'), t('fatal.noWebgl.detail'));
     return;
   }
   const stage = document.getElementById('stage')!;
   const ui = document.getElementById('ui')!;
-  // Site storage can be blocked (privacy settings); fall back to memory instead of failing to start.
-  const { storage, persistent } = resolveStorage(() => window.localStorage);
-  if (!persistent) toast('瀏覽器封鎖了網站儲存空間:收藏與設定只會保留到關閉分頁為止', 'warn', 10000);
+
+  // First visit: let the visitor pick a language while the 3D scene loads in the background.
+  // Nothing user-facing is built until they have, so every string comes out in their language.
+  const splash = storedLang ? null : new Splash();
+  const languageChosen = splash
+    ? splash.chooseLanguage().then((lang) => {
+        setLang(lang);
+        writeLang(storage, lang);
+        splash.showLoading();
+      })
+    : Promise.resolve();
+  if (splash) await nextPaint();
 
   const viewer = createViewer(stage);
   viewer.shadows = readFlag(storage, SHADOWS_KEY, true);
   if (import.meta.env.DEV) (window as unknown as { __viewer: unknown }).__viewer = viewer;
   let loaded: Awaited<ReturnType<typeof loadBestSource>>;
   try {
-    loaded = await loadBestSource(viewer, buildSources(readPreferredSource(storage)), (m) => toast(m, 'warn', 10000));
+    loaded = await loadBestSource(viewer, buildSources(readPreferredSource(storage)));
   } catch (e) {
-    const failures = e instanceof NoSceneSourceError ? e.failures : {};
-    showFatal('無法載入 3D 場景', `${describeUnavailable(failures)}。請依 README 設定 .env.local 並重新啟動開發伺服器。`);
+    await languageChosen;
+    const failures = e instanceof NoSceneSourceError ? describeFailures(e.errors) : {};
+    showFatal(t('fatal.noScene.title'), t('fatal.noScene.detail', { reasons: describeUnavailable(failures) }));
     return;
   }
+  await languageChosen;
+  if (!persistent) toast(t('storage.blocked'), 'warn', 10000);
+  // Reasons are described only now, so they come out in the chosen language.
+  const failures = describeFailures(loaded.errors);
+  const fallbackNote = describeFallback(loaded.skipped, loaded.errors, loaded.source);
+  if (fallbackNote) toast(fallbackNote, 'warn', 10000);
 
   const projects = new LocalProjectStore(storage);
   const store = new AppStore(await loadOrCreateProject(projects), projects, (e) => toast(describeSaveError(e), 'warn', 10000));
@@ -102,18 +133,27 @@ async function main(): Promise<void> {
   const initialView = decodeViewHash(location.hash) ?? store.get().lastView;
   if (initialView && DRONE_PROFILES.some((p) => p.id === initialView.profileId)) store.setDroneProfile(initialView.profileId);
 
-  const topbar = new TopBar(ui, store.get().droneProfileId, (id) => {
-    store.setDroneProfile(id);
-    explore.resetLens();
-  });
+  const topbar = new TopBar(
+    ui,
+    store.get().droneProfileId,
+    (id) => {
+      store.setDroneProfile(id);
+      explore.resetLens();
+    },
+    (lang) => {
+      writeLang(storage, lang);
+      persistView();
+      location.reload();
+    },
+  );
   topbar.setSources(
-    sourceStatuses(SOURCE_DESCRIPTORS, loaded.source.id, loaded.failures),
+    sourceStatuses(sourceDescriptors(), loaded.source.id, failures),
     (id) => {
       writePreferredSource(storage, id);
       persistView();
       location.reload();
     },
-    (s) => toast(`「${s.label}」無法使用:${s.reason ?? '未知原因'}`, 'warn', 8000),
+    (s) => toast(t('source.unusable', { label: s.label, reason: s.reason ?? t('source.unknownReason') }), 'warn', 8000),
   );
   const dock = el('div', 'dock');
   const filmSlot = el('div');
@@ -160,13 +200,13 @@ async function main(): Promise<void> {
     loaded.source.id === 'google-ion' ? createGoogleIonTiles() : null;
   const minimapTiles: MinimapTiles | null = googleTiles
     ? await googleTiles.catch((e: unknown) => {
-        toast(`小地圖無法使用 Google 2D 地圖:${describeSourceError(e)}`, 'warn', 8000);
+        toast(t('minimap.googleFailed', { reason: describeSourceError(e) }), 'warn', 8000);
         return null;
       })
     : OSM_TILES;
   const minimap = minimapTiles
     ? new Minimap(stage, minimapTiles, (lat, lon) => {
-        void explore.teleport(lat, lon).then(() => toast('已更換起飛點'));
+        void explore.teleport(lat, lon).then(() => toast(t('minimap.takeoffChanged')));
       })
     : null;
 
@@ -177,7 +217,7 @@ async function main(): Promise<void> {
       void stage.offsetWidth; // restart the flash animation
       stage.classList.add('flash');
     } catch (e) {
-      toast(`收藏失敗:${(e as Error).message}`, 'warn');
+      toast(t('capture.failed', { message: (e as Error).message }), 'warn');
     }
   };
 
@@ -214,7 +254,7 @@ async function main(): Promise<void> {
 
   new SearchBar(topbar.searchSlot, env.googleKey, async (r) => {
     await explore.teleport(r.lat, r.lon);
-    toast(`已前往:${r.label}`);
+    toast(t('search.arrived', { label: r.label }));
   });
 
   topbar.shareButton.addEventListener('click', async () => {
@@ -222,13 +262,14 @@ async function main(): Promise<void> {
     topbar.shareButton.blur();
     try {
       await navigator.clipboard.writeText(location.href);
-      toast('已複製分享連結');
+      toast(t('share.copied'));
     } catch {
-      toast(`請手動複製網址:${location.href}`, 'warn', 10000);
+      toast(t('share.manual', { url: location.href }), 'warn', 10000);
     }
   });
 
   await explore.start(initialView);
+  splash?.dismiss();
 }
 
 void main();

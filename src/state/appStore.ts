@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 import { StorageFullError, type ProjectStore } from '../storage/ProjectStore';
 import { debounce, type Debounced } from '../util/debounce';
 import type { Project, Shot, ViewState } from './project';
@@ -81,6 +82,6 @@ export class AppStore {
 }
 
 export function describeSaveError(e: unknown): string {
-  if (e instanceof StorageFullError) return '本機儲存空間已滿,最新變更未儲存。請刪除部分收藏畫面。';
-  return `儲存失敗:${e instanceof Error ? e.message : String(e)}`;
+  if (e instanceof StorageFullError) return t('save.full');
+  return t('save.failed', { message: e instanceof Error ? e.message : String(e) });
 }

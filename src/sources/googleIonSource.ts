@@ -1,4 +1,5 @@
 import { Cesium3DTileset, Ion, type Viewer } from 'cesium';
+import { t } from '../i18n';
 import type { SceneSource } from './SceneSource';
 
 /** Google Photorealistic 3D Tiles in the Cesium ion Asset Depot. */
@@ -11,7 +12,9 @@ export const GOOGLE_PHOTOREALISTIC_ION_ASSET = 2275207;
  */
 export class GoogleIonSource implements SceneSource {
   readonly id = 'google-ion';
-  readonly label = 'Google 寫實(ion)';
+  get label(): string {
+    return t('source.googleIon');
+  }
 
   constructor(
     private readonly ionToken: string,

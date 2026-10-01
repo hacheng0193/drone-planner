@@ -1,5 +1,6 @@
 import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
+import { t } from '../../i18n';
 import { el } from '../../util/dom';
 import { fovWedge } from './geometry';
 import type { MinimapTiles } from './tiles';
@@ -47,9 +48,9 @@ export class Minimap {
     this.drone = L.marker([0, 0], { icon: L.divIcon({ className: 'minimap-drone-icon', html: this.arrow, iconSize: [20, 20] }), interactive: false }).addTo(this.map);
 
     const size = el('button', 'minimap-size', '⤢');
-    size.title = '放大 / 縮小小地圖';
+    size.title = t('minimap.size');
     size.addEventListener('click', () => this.toggleSize());
-    this.recenter.title = '回到無人機位置';
+    this.recenter.title = t('minimap.recenter');
     this.recenter.hidden = true;
     this.recenter.addEventListener('click', () => this.follow(true));
     this.root.append(size, this.recenter);
@@ -91,9 +92,9 @@ export class Minimap {
     // Hold the map still while the question is open, otherwise the pin scrolls away.
     this.follow(false);
     const box = el('div', 'takeoff-prompt');
-    const confirm = el('button', 'takeoff-confirm', '更換');
-    const cancel = el('button', 'takeoff-cancel', '取消');
-    box.append(el('div', undefined, '將起飛點改到這裡?'), el('div', 'takeoff-coords', `${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}`), confirm, cancel);
+    const confirm = el('button', 'takeoff-confirm', t('minimap.takeoffConfirm'));
+    const cancel = el('button', 'takeoff-cancel', t('minimap.takeoffCancel'));
+    box.append(el('div', undefined, t('minimap.takeoffQuestion')), el('div', 'takeoff-coords', `${latlng.lat.toFixed(5)}, ${latlng.lng.toFixed(5)}`), confirm, cancel);
     const popup = L.popup({ closeButton: false, autoPan: false }).setLatLng(latlng).setContent(box).openOn(this.map);
     confirm.addEventListener('click', () => {
       this.map.closePopup(popup);
