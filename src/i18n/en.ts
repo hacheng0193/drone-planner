@@ -78,6 +78,8 @@ export const en: Record<MessageKey, string> = {
     'For reference only: the 3D model can be several meters off, trees and new buildings may be missing, and shadows ignore clouds and weather. Check local regulations and no-fly zones before flying.',
   'topbar.share': 'Copy share link',
   'topbar.shareShort': 'Share',
+  'topbar.coffeeLabel': 'Buy me a coffee',
+  'topbar.coffee': 'Support development: buy me a coffee',
   'share.copied': 'Share link copied',
   'share.manual': 'Please copy the URL manually: {url}',
 

@@ -4,6 +4,8 @@ import type { SourceStatus } from '../sources/sourceStatus';
 import { el } from '../util/dom';
 import { ControlsHelp } from './controlsHelp';
 
+const COFFEE_URL = 'https://www.buymeacoffee.com/hacisflying';
+
 export class TopBar {
   readonly searchSlot = el('div', 'search-slot');
   readonly shareButton = el('button', 'share', t('topbar.share'));
@@ -29,8 +31,15 @@ export class TopBar {
     const langButton = el('button', 'lang-switch', t('lang.switchTo'));
     langButton.title = t('lang.switchTitle');
     langButton.addEventListener('click', () => onLangChange(other));
+    const coffee = el('a', 'coffee');
+    coffee.append(el('span', 'coffee-icon', '☕'), el('span', 'coffee-label', t('topbar.coffeeLabel')));
+    coffee.href = COFFEE_URL;
+    coffee.target = '_blank';
+    coffee.rel = 'noopener noreferrer';
+    coffee.title = t('topbar.coffee');
+    coffee.setAttribute('aria-label', t('topbar.coffee'));
     const root = el('header', 'topbar');
-    root.append(el('div', 'brand', t('app.title')), this.searchSlot, this.profileSelect, this.lensLabel, el('div', 'spacer'), this.sourceSwitch, info, langButton, this.shareButton);
+    root.append(el('div', 'brand', t('app.title')), this.searchSlot, this.profileSelect, this.lensLabel, el('div', 'spacer'), this.sourceSwitch, info, langButton, this.shareButton, coffee);
     // The help sits right after the info icon so both "how do I…" affordances are together.
     const helpSlot = el('div');
     info.after(helpSlot);
