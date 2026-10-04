@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitAspect, stageRect } from '../../src/ui/layout';
+import { COLLAPSED_BOTTOM, fitAspect, stageRect } from '../../src/ui/layout';
 
 describe('layout', () => {
   it('fits by width when there is spare height', () => {
@@ -18,6 +18,14 @@ describe('layout', () => {
 
 describe('layout with a collapsed dock', () => {
   it('gives the stage the extra height', () => {
-    expect(stageRect(667, 375, 16 / 9, 30)).toEqual({ width: 521, height: 293, left: 73, top: 52 });
+    expect(stageRect(667, 375, 16 / 9, COLLAPSED_BOTTOM)).toEqual({ width: 574, height: 323, left: 47, top: 52 });
+  });
+
+  it('uses the recovered mobile toolbar and dock space for the camera view', () => {
+    expect(stageRect(812, 375, 16 / 9, 0, 44)).toEqual({ width: 588, height: 331, left: 112, top: 44 });
+  });
+
+  it('uses the entire height in fullscreen while preserving the camera aspect', () => {
+    expect(stageRect(812, 375, 16 / 9, 0, 0)).toEqual({ width: 667, height: 375, left: 73, top: 0 });
   });
 });

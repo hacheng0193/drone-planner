@@ -7,10 +7,12 @@ const WHEEL_DEG_PER_PX = 1 / 20;
 const LINE_HEIGHT_PX = 33;
 
 export class KeyboardController {
+  private enabled = true;
   readonly pressed = new Set<string>();
   private wheelDeg = 0;
 
   private readonly onKeyDown = (e: KeyboardEvent) => {
+    if (!this.enabled) return;
     // macOS never delivers keyup for keys released while Cmd is held, so drop them all now.
     if (e.code === 'MetaLeft' || e.code === 'MetaRight') {
       this.pressed.clear();
@@ -28,6 +30,7 @@ export class KeyboardController {
   };
 
   private readonly onKeyUp = (e: KeyboardEvent) => {
+    if (!this.enabled) return;
     this.pressed.delete(e.code);
     // Keeps arrow keys from scrolling or moving focus.
     if (MOVEMENT_CODES.has(e.code) && !isTypingTarget(e.target as TypingTargetLike | null)) e.preventDefault();
@@ -40,6 +43,7 @@ export class KeyboardController {
   };
 
   private readonly onWheel = (e: WheelEvent) => {
+    if (!this.enabled) return;
     e.preventDefault();
     const px = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? e.deltaY * LINE_HEIGHT_PX : e.deltaY;
     this.wheelDeg -= px * WHEEL_DEG_PER_PX;
@@ -60,5 +64,11 @@ export class KeyboardController {
     const d = this.wheelDeg;
     this.wheelDeg = 0;
     return d;
+  }
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    this.pressed.clear();
+    this.wheelDeg = 0;
   }
 }

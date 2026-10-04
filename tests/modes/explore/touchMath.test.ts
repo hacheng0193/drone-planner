@@ -25,6 +25,18 @@ describe('stickVector', () => {
 
 describe('touchToInput', () => {
   it('maps the left stick to yaw/throttle and the right stick to roll/pitch (Mode 2)', () => {
-    expect(touchToInput({ x: 0.5, y: -1 }, { x: -1, y: 0.25 }, 1)).toEqual({ yaw: 0.5, up: -1, right: -1, forward: 0.25, gimbal: 1 });
+    expect(touchToInput({ x: 0.5, y: -1 }, { x: -1, y: 0.25 }, 1)).toEqual({ yaw: 0.0875, up: -1, right: -1, forward: 0.25, gimbal: 1 });
+  });
+
+  it('limits stick yaw and makes small pushes gentler without reducing lift', () => {
+    expect(touchToInput({ x: 1, y: 1 }, { x: 0, y: 0 }, 0)).toMatchObject({ yaw: 0.35, up: 1 });
+    expect(touchToInput({ x: -1, y: -1 }, { x: 0, y: 0 }, 0)).toMatchObject({ yaw: -0.35, up: -1 });
+  });
+
+  it('locks only stick yaw while allowing separate fine-turn buttons', () => {
+    expect(touchToInput({ x: 1, y: 1 }, { x: -1, y: 0.5 }, 1, { yawLocked: true })).toEqual({ yaw: 0, up: 1, right: -1, forward: 0.5, gimbal: 1 });
+    expect(touchToInput({ x: 1, y: 1 }, { x: 0, y: 0 }, 0, { yawLocked: true, yawButtons: -1 }).yaw).toBe(-0.12);
+    expect(touchToInput({ x: -1, y: 0 }, { x: 0, y: 0 }, 0, { yawButtons: 1 }).yaw).toBe(0.12);
+    expect(touchToInput({ x: 1, y: 0 }, { x: 0, y: 0 }, 0, { yawButtons: 0 }).yaw).toBe(0);
   });
 });

@@ -14,7 +14,10 @@ import { describeFallback, loadBestSource, NoSceneSourceError, type SceneSource 
 import { describeSourceError, sourceStatuses, type SourceDescriptor } from './sources/sourceStatus';
 import { AppStore, describeSaveError } from './state/appStore';
 import { loadOrCreateProject } from './state/bootstrap';
-import type { Shot, ViewState } from './state/project';
+import { newShot, type Shot, type ViewState } from './state/project';
+import { nearestNeighborShots } from './engine/shot';
+import { PlanMode } from './modes/plan/PlanMode';
+import { ProjectManager } from './ui/projectManager';
 import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
 import { readFlag, resolveStorage, writeFlag } from './storage/safeStorage';
@@ -33,6 +36,7 @@ import { orderByPreference, readPreferredSource, writePreferredSource } from './
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
 import { TopBar } from './ui/topbar';
+import { FlightFullscreen } from './ui/fullscreen';
 import { throttle } from './util/throttle';
 import { el } from './util/dom';
 
@@ -92,6 +96,7 @@ async function main(): Promise<void> {
     return;
   }
   const stage = document.getElementById('stage')!;
+  const overlay = document.getElementById('flight-overlay')!;
   const ui = document.getElementById('ui')!;
 
   // First visit: let the visitor pick a language while the 3D scene loads in the background.
@@ -134,6 +139,9 @@ async function main(): Promise<void> {
   if (googleContent) store.stripThumbnails();
 
   const initialView = decodeViewHash(location.hash) ?? store.get().lastView;
+  let planning = false;
+  let applyingShot = false;
+  let plan: PlanMode;
   if (initialView && DRONE_PROFILES.some((p) => p.id === initialView.profileId)) store.setDroneProfile(initialView.profileId);
 
   const topbar = new TopBar(
@@ -142,6 +150,11 @@ async function main(): Promise<void> {
     (id) => {
       store.setDroneProfile(id);
       explore.resetLens();
+      if (planning && plan.panel.selected) {
+        const p = DRONE_PROFILES.find(p => p.id === id)!;
+        store.updateShot(plan.panel.selected.id, { profileId: id, lensIndex: 0,
+          pitch: Math.min(p.gimbalPitchRange[1], Math.max(p.gimbalPitchRange[0], plan.panel.selected.pitch)) });
+      }
     },
     (lang) => {
       writeLang(storage, lang);
@@ -161,6 +174,7 @@ async function main(): Promise<void> {
   const touch = isTouchDevice();
   document.body.classList.toggle('touch', touch);
   const dock = el('div', 'dock');
+  dock.id = 'flight-dock';
   const filmSlot = el('div');
   const timeSlot = el('div');
   dock.append(filmSlot, timeSlot);
@@ -171,6 +185,9 @@ async function main(): Promise<void> {
     (instant) => {
       setSceneTime(viewer, instant);
       store.setDateTime(instant);
+      if (planning && !applyingShot && plan?.panel.selected && plan.panel.selected.time !== instant.toISOString()) {
+        store.updateShot(plan.panel.selected.id, { time: instant.toISOString() });
+      }
     },
     initialView ? new Date(initialView.time) : new Date(store.get().dateTime),
     initialView ?? DEFAULT_START,
@@ -188,7 +205,7 @@ async function main(): Promise<void> {
   const syncView = throttle((v: ViewState) => history.replaceState(null, '', encodeViewHash(v)), 1000);
   const persistView = () => {
     syncView.flush();
-    store.setLastView(explore.currentView());
+    store.setLastView(planning ? plan.panel.selected ?? explore.currentView() : explore.currentView());
     void store.flush();
   };
   window.addEventListener('pagehide', persistView);
@@ -210,14 +227,18 @@ async function main(): Promise<void> {
       })
     : OSM_TILES;
   const minimap = minimapTiles
-    ? new Minimap(stage, minimapTiles, (lat, lon) => {
+    ? new Minimap(overlay, minimapTiles, (lat, lon) => {
         void explore.teleport(lat, lon).then(() => toast(t('minimap.takeoffChanged')));
       })
     : null;
 
   const capture = async () => {
+    if (planning) return;
+    const projectId = store.get().id;
     try {
-      store.addShot(await explore.captureShot(!googleContent));
+      const shot = await explore.captureShot(!googleContent);
+      if (planning || store.get().id !== projectId) return;
+      store.addShot(shot);
       stage.classList.remove('flash');
       void stage.offsetWidth; // restart the flash animation
       stage.classList.add('flash');
@@ -226,9 +247,12 @@ async function main(): Promise<void> {
     }
   };
 
+  if (touch) minimap?.toggle();
+
   const explore: ExploreMode = new ExploreMode({
     viewer,
     stage,
+    overlay,
     store,
     getInstant: () => timePanel.getInstant(),
     onViewChange: (v) => syncView(v),
@@ -241,50 +265,108 @@ async function main(): Promise<void> {
     touch,
   });
 
-  if (touch) {
-    // Short landscape phones: the dock starts collapsed so the 3D view keeps most of the screen.
-    let collapsed = window.innerHeight < 500;
-    const toggle = el('button', 'dock-toggle');
-    toggle.type = 'button';
-    toggle.tabIndex = -1;
+  {
+    // Open the time/shot drawer only when needed, giving its height back to the camera.
+    let collapsed = true;
+    const toggle = topbar.dockButton;
     const applyDock = () => {
       dock.classList.toggle('collapsed', collapsed);
-      toggle.textContent = collapsed ? `▲ ${t('touch.dockOpen')}` : '▼';
+      toggle.textContent = collapsed ? '◷' : '×';
       toggle.setAttribute('aria-expanded', String(!collapsed));
       explore.setChromeBottom(collapsed ? COLLAPSED_BOTTOM : CHROME.bottom);
     };
     toggle.addEventListener('click', () => {
       collapsed = !collapsed;
       applyDock();
+      toggle.blur();
     });
-    dock.append(toggle);
     applyDock();
   }
+  new FlightFullscreen(document.getElementById('app')!, overlay, () => explore.layout());
 
-  const gotoShot = (shot: Shot) => {
+  const gotoShot = (shot: ViewState) => {
     if (shot.profileId !== store.get().droneProfileId && DRONE_PROFILES.some((p) => p.id === shot.profileId)) {
       store.setDroneProfile(shot.profileId);
       topbar.setProfile(shot.profileId);
     }
-    explore.applyView(shot);
-    timePanel.setInstant(new Date(shot.time));
+    applyingShot = true;
+    try {
+      explore.applyView(shot);
+      timePanel.setInstant(new Date(shot.time));
+    } finally { applyingShot = false; }
   };
+
+  plan = new PlanMode({
+    parent: ui, viewer, stage, store,
+    source: () => buildSources(loaded.source.id).find(s => s.id === loaded.source.id)!,
+    onSelect: gotoShot,
+    onError: (e) => toast(e instanceof Error ? e.message : String(e), 'warn', 10000),
+    onAdd: () => { void (async () => {
+      const projectId = store.get().id;
+      const selected = plan.panel.selected;
+      let shot: Shot;
+      try {
+        shot = selected
+          ? newShot(selected, selected.altAgl, !googleContent ? selected.thumbnail : undefined)
+          : await explore.captureShot(!googleContent);
+      } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); return; }
+      if (store.get().id !== projectId) return;
+      store.addShot(shot);
+      if (planning) plan.select(shot);
+    })(); },
+  });
+  const setPlanning = (active: boolean) => {
+    if (active === planning) return;
+    planning = active;
+    document.body.classList.toggle('planning', active);
+    explore.setActive(!active);
+    plan.setActive(active);
+    topbar.modeButton.textContent = t(active ? 'mode.explore' : 'mode.plan');
+    topbar.modeButton.setAttribute('aria-pressed', String(active));
+    if (!active && plan.panel.selected) gotoShot(plan.panel.selected);
+  };
+  topbar.modeButton.addEventListener('click', () => setPlanning(!planning));
+
+  const projectManager = new ProjectManager(ui, store, projects, {
+    allowThumbnails: !googleContent,
+    beforeSwitch: () => {
+      store.setLastView(planning ? plan.panel.selected ?? explore.currentView() : explore.currentView());
+    },
+    onOpened: (project) => {
+      setPlanning(false);
+      topbar.setProfile(project.droneProfileId);
+      explore.resetLens();
+      if (project.lastView) gotoShot(project.lastView);
+      else if (project.shots[0]) gotoShot(project.shots[0]);
+      else {
+        timePanel.setInstant(new Date(project.dateTime));
+        void explore.teleport(DEFAULT_START.lat, DEFAULT_START.lon);
+      }
+    },
+  });
+  topbar.projectsButton.addEventListener('click', () => projectManager.show());
 
   const filmstrip = new Filmstrip(filmSlot, {
     onCapture: () => void capture(),
-    onSelect: gotoShot,
+    onSelect: (shot) => planning ? plan.select(shot) : gotoShot(shot),
     onDelete: (id) => store.removeShot(id),
+    onPlan: () => {
+      store.reorderShots(nearestNeighborShots(store.get().shots).map(s => s.id));
+      setPlanning(true);
+    },
   });
   filmstrip.render(store.get().shots);
   store.subscribe((p) => filmstrip.render(p.shots));
 
   new SearchBar(topbar.searchSlot, env.googleKey, async (r) => {
+    setPlanning(false);
     await explore.teleport(r.lat, r.lon);
     toast(t('search.arrived', { label: r.label }));
   });
 
   topbar.shareButton.addEventListener('click', async () => {
     syncView.flush();
+    if (planning && plan.panel.selected) history.replaceState(null, '', encodeViewHash(plan.panel.selected));
     topbar.shareButton.blur();
     try {
       await navigator.clipboard.writeText(location.href);
@@ -296,6 +378,7 @@ async function main(): Promise<void> {
 
   const welcome = new Welcome(ui, {
     onPickPlace: (place) => {
+      setPlanning(false);
       const label = getLang() === 'en' ? place.en : place.zh;
       void explore.teleport(place.lat, place.lon).then(() => toast(t('search.arrived', { label })));
     },

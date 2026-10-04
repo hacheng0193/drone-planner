@@ -9,9 +9,9 @@ const HELP_HIDDEN_KEY = 'dp:searchHelpHidden';
 
 function readHelpHidden(): boolean {
   try {
-    return window.localStorage.getItem(HELP_HIDDEN_KEY) === '1';
+    return window.localStorage.getItem(HELP_HIDDEN_KEY) !== '0';
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -69,7 +69,8 @@ export class SearchBar {
       renderHelp();
       helpToggle.blur();
     });
-    help.append(body, helpToggle);
+    help.append(body);
+    form.append(helpToggle);
     parent.append(form, help);
   }
 

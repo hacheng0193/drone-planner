@@ -6,6 +6,7 @@ export interface FilmstripHandlers {
   onCapture(): void;
   onSelect(shot: Shot): void;
   onDelete(id: string): void;
+  onPlan?(): void;
 }
 
 export class Filmstrip {
@@ -30,6 +31,12 @@ export class Filmstrip {
       this.h.onCapture();
     });
     const nodes: HTMLElement[] = [capture, ...shots.map((shot, i) => this.item(shot, i))];
+    if (this.h.onPlan && shots.length) {
+      const plan = el('button', 'film-plan', t('plan.convert'));
+      plan.type = 'button';
+      plan.addEventListener('click', () => this.h.onPlan?.());
+      nodes.push(plan);
+    }
     if (shots.length === 0) nodes.push(el('span', 'film-empty', t('film.empty')));
     this.root.replaceChildren(...nodes);
   }
