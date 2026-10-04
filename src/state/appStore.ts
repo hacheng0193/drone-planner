@@ -2,6 +2,7 @@ import { t } from '../i18n';
 import { StorageFullError, type ProjectStore } from '../storage/ProjectStore';
 import { debounce, type Debounced } from '../util/debounce';
 import type { Project, Shot, ViewState } from './project';
+import { editShot, type ShotEdit } from '../engine/shot';
 
 type Listener = (project: Project) => void;
 
@@ -38,6 +39,23 @@ export class AppStore {
 
   removeShot(id: string): void {
     this.update((p) => ({ ...p, shots: p.shots.filter((s) => s.id !== id) }));
+  }
+
+  updateShot(id: string, patch: ShotEdit): void {
+    this.update((p) => ({ ...p, shots: p.shots.map((s) => s.id === id ? editShot(s, patch) : s) }));
+  }
+
+  reorderShots(ids: readonly string[]): void {
+    const shots = this.project.shots;
+    if (ids.length !== shots.length || new Set(ids).size !== ids.length || ids.some(id => !shots.some(s => s.id === id))) {
+      throw new Error('Invalid shot order');
+    }
+    this.update((p) => ({ ...p, shots: ids.map(id => shots.find(s => s.id === id)!) }));
+  }
+
+  rename(name: string): void {
+    if (!name.trim()) throw new Error('Project name is required');
+    this.update((p) => ({ ...p, name: name.trim() }));
   }
 
   /** Google Maps content must not be stored, so thumbnails are dropped while a Google source is active. */

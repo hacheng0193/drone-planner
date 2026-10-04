@@ -10,6 +10,8 @@ export class TopBar {
   readonly searchSlot = el('div', 'search-slot');
   readonly shareButton = el('button', 'share', t('topbar.share'));
   readonly welcomeButton = el('button', 'welcome-help', '?');
+  readonly dockButton = el('button', 'dock-toggle', '◷');
+  readonly modeButton = el('button', 'mode-switch', t('mode.plan'));
   controlsHelp!: ControlsHelp;
   private readonly profileSelect = el('select');
   private readonly lensLabel = el('span', 'lens');
@@ -31,6 +33,7 @@ export class TopBar {
     info.title = t('topbar.accuracyNote');
     const other: Lang = getLang() === 'en' ? 'zh-Hant' : 'en';
     const langButton = el('button', 'lang-switch', t('lang.switchTo'));
+    langButton.dataset.short = other === 'en' ? 'EN' : '中';
     langButton.title = t('lang.switchTitle');
     langButton.addEventListener('click', () => onLangChange(other));
     const coffee = el('a', 'coffee');
@@ -41,7 +44,11 @@ export class TopBar {
     coffee.title = t('topbar.coffee');
     coffee.setAttribute('aria-label', t('topbar.coffee'));
     const root = el('header', 'topbar');
-    root.append(el('div', 'brand', t('app.title')), this.searchSlot, this.profileSelect, this.lensLabel, el('div', 'spacer'), this.sourceSwitch, info, langButton, this.shareButton, coffee);
+    this.dockButton.type = 'button';
+    this.dockButton.title = t('touch.dockOpen');
+    this.dockButton.setAttribute('aria-label', t('touch.dockOpen'));
+    this.dockButton.setAttribute('aria-controls', 'flight-dock');
+    root.append(el('div', 'brand', t('app.title')), this.searchSlot, this.profileSelect, this.lensLabel, this.modeButton, el('div', 'spacer'), this.sourceSwitch, info, langButton, this.shareButton, coffee);
     // The help sits right after the info icon so both "how do I…" affordances are together.
     const helpSlot = el('div');
     info.after(helpSlot);
@@ -50,6 +57,7 @@ export class TopBar {
     this.welcomeButton.setAttribute('aria-label', t('welcome.helpTitle'));
     helpSlot.after(this.welcomeButton);
     parent.append(root);
+    this.profileSelect.after(this.dockButton);
   }
 
   setProfile(id: string): void {
@@ -63,6 +71,7 @@ export class TopBar {
     this.sourceSwitch.replaceChildren(
       ...statuses.map((s) => {
         const b = el('button', `src ${s.state}`, s.state === 'unavailable' ? `⚠ ${s.label}` : s.label);
+        b.dataset.short = s.id === 'google-ion' ? 'Google' : s.id === 'osm' ? 'OSM' : s.label;
         b.setAttribute('aria-pressed', String(s.state === 'active'));
         if (s.state === 'unavailable') {
           b.setAttribute('aria-disabled', 'true');

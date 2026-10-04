@@ -105,3 +105,20 @@ describe('AppStore.stripThumbnails', () => {
     expect(store.get().shots).toBe(before);
   });
 });
+
+describe('AppStore planning persistence', () => {
+  it('persists edited and reordered shots through the same project store', async () => {
+    const persist = fakePersist();
+    const store = new AppStore(createProject(new Date(), 'plan'), persist, vi.fn());
+    const a = newShot(view, 20), b = newShot(view, 30);
+    store.addShot(a); store.addShot(b);
+    store.updateShot(a.id, { heading: 90, holdSec: 10 });
+    store.reorderShots([b.id, a.id]);
+    store.rename('Trip');
+    await store.flush();
+    expect(store.get().shots.map(s => s.id)).toEqual([b.id, a.id]);
+    expect(persist.save).toHaveBeenLastCalledWith(expect.objectContaining({name:'Trip', shots:[b,expect.objectContaining({id:a.id,heading:90,holdSec:10})]}));
+    expect(() => store.reorderShots([a.id,a.id])).toThrow();
+    expect(store.get().shots.map(s => s.id)).toEqual([b.id,a.id]);
+  });
+});

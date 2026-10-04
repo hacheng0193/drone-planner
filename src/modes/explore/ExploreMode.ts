@@ -41,6 +41,7 @@ const GROUND_SAMPLE_MS = 100;
 export interface ExploreOptions {
   viewer: Viewer;
   stage: HTMLElement;
+  overlay: HTMLElement;
   store: AppStore;
   getInstant(): Date;
   onViewChange(view: ViewState): void;
@@ -55,6 +56,7 @@ export interface ExploreOptions {
 }
 
 export class ExploreMode {
+  private active = true;
   private drone: DroneState = initialDrone(DEFAULT_START.lon, DEFAULT_START.lat, 500);
   private takeoff: { lon: number; lat: number; groundHeight: number | null } = { ...DEFAULT_START, groundHeight: null };
   private ground: number | undefined;
@@ -75,13 +77,14 @@ export class ExploreMode {
   constructor(private readonly o: ExploreOptions) {
     o.viewer.scene.screenSpaceCameraController.enableInputs = false;
     this.keyboard = new KeyboardController(o.stage, (code) => this.onAction(code));
-    this.hud = new Hud(o.stage);
-    this.touch = o.touch ? new TouchControls(o.stage, (code) => this.onAction(code)) : null;
+    this.hud = new Hud(o.overlay);
+    this.touch = o.touch ? new TouchControls(o.overlay, (code) => this.onAction(code)) : null;
     // preUpdate runs before Cesium checks camera changes and updates tiles for this frame, so the
     // new drone pose drives tile selection and camera.changed in the same frame.
     o.viewer.scene.preUpdate.addEventListener(() => this.frame());
     o.viewer.scene.postRender.addEventListener(() => this.sample());
     window.addEventListener('resize', () => this.layout());
+    window.visualViewport?.addEventListener('resize', () => this.layout());
     this.layout();
     this.emitStatus();
   }
@@ -174,6 +177,7 @@ export class ExploreMode {
   }
 
   private onAction(code: string): void {
+    if (!this.active) return;
     switch (code) {
       case 'KeyV':
         this.aspect = this.aspect === '16:9' ? '4:3' : '16:9';
@@ -206,6 +210,7 @@ export class ExploreMode {
     const now = performance.now();
     const dt = (now - this.lastFrame) / 1000;
     this.lastFrame = now;
+    if (!this.active) return;
     if (this.moves.busy) return;
 
     const range = this.profile.gimbalPitchRange;
@@ -221,6 +226,7 @@ export class ExploreMode {
 
   /** Runs after render (picking inside preRender is unsafe), throttled. */
   private sample(): void {
+    if (!this.active) return;
     if (this.moves.busy) return;
     const now = performance.now();
     if (now - this.lastSample < GROUND_SAMPLE_MS) return;
@@ -261,8 +267,22 @@ export class ExploreMode {
     this.layout();
   }
 
-  private layout(): void {
-    const r = stageRect(window.innerWidth, window.innerHeight, aspectRatio(this.aspect), this.chromeBottom);
+  layout(): void {
+    if (!this.active) return;
+    this.touch?.reset();
+    const app = this.o.stage.parentElement!;
+    const fullscreen = app.classList.contains('flight-fullscreen');
+    const top = fullscreen ? 0 : document.querySelector<HTMLElement>('.topbar')?.offsetHeight ?? CHROME.top;
+    const bottom = fullscreen ? 0 : this.chromeBottom;
+    const { width, height } = app.getBoundingClientRect();
+    const r = stageRect(width, height, aspectRatio(this.aspect), bottom, top);
+    Object.assign(this.o.overlay.style, { top: `${top}px`, bottom: `${bottom}px` });
+    this.o.overlay.style.setProperty('--camera-left', `${r.left}px`);
+    this.o.overlay.style.setProperty('--camera-top', `${r.top - top}px`);
+    this.o.overlay.style.setProperty('--camera-width', `${r.width}px`);
+    this.o.overlay.style.setProperty('--camera-height', `${r.height}px`);
+    this.o.overlay.classList.toggle('has-side-space', r.left >= 112);
+    this.o.overlay.classList.toggle('dock-open', bottom > 0);
     Object.assign(this.o.stage.style, {
       left: `${r.left}px`,
       top: `${r.top}px`,
@@ -271,9 +291,20 @@ export class ExploreMode {
       right: 'auto',
       bottom: 'auto',
     });
+    this.o.viewer.resize();
   }
 
   private emitStatus(): void {
     this.o.onStatus({ lensLabel: lensLabel(this.lens), aspect: this.aspect });
+  }
+
+  setActive(active: boolean): void {
+    this.active = active;
+    this.o.overlay.hidden = !active;
+    this.touch?.reset();
+    this.moves.cancel();
+    this.keyboard.setEnabled(active);
+    this.lastFrame = performance.now();
+    if (active) this.layout();
   }
 }

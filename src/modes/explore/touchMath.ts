@@ -18,7 +18,17 @@ export function stickVector(dx: number, dy: number, maxDist: number, deadzone = 
   return { x: axis(dx, maxDist, deadzone), y: y === 0 ? 0 : -y };
 }
 
-/** DJI "Mode 2": left stick = throttle/yaw, right stick = pitch/roll. */
-export function touchToInput(left: StickValue, right: StickValue, gimbal: number): ControlInput {
-  return { yaw: left.x, up: left.y, right: right.x, forward: right.y, gimbal };
+/** DJI Mode 2, with a gentler touch-only yaw curve and separate fine-turn controls. */
+export function touchToInput(
+  left: StickValue,
+  right: StickValue,
+  gimbal: number,
+  options: { yawLocked?: boolean; yawButtons?: number } = {},
+): ControlInput {
+  // A small sideways nudge should adjust framing rather than spin the camera.
+  // Buttons take priority, including zero when both directions are held.
+  const yaw = options.yawButtons !== undefined
+    ? Math.max(-1, Math.min(1, options.yawButtons)) * 0.12
+    : options.yawLocked ? 0 : left.x * Math.abs(left.x) * 0.35;
+  return { yaw, up: left.y, right: right.x, forward: right.y, gimbal };
 }

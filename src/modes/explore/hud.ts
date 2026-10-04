@@ -72,11 +72,12 @@ export function nextStatsMode(m: StatsMode): StatsMode {
 }
 
 function readStatsMode(): StatsMode {
+  const fallback = document.body.classList.contains('touch') ? 'compact' : 'full';
   try {
     const v = window.localStorage.getItem(STATS_KEY);
-    return STATS_ORDER.find((m) => m === v) ?? 'full';
+    return STATS_ORDER.find((m) => m === v) ?? fallback;
   } catch {
-    return 'full';
+    return fallback;
   }
 }
 

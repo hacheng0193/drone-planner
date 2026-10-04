@@ -39,3 +39,24 @@ describe('KeyboardController with a focused <select>', () => {
     select.dispatchEvent(new KeyboardEvent('keyup', { code: 'ArrowDown', bubbles: true, cancelable: true }));
   });
 });
+
+describe('KeyboardController mode isolation', () => {
+  it('drops held movement and wheel input while planning, then resumes fresh', () => {
+    const stage = document.createElement('div');
+    const actions = vi.fn();
+    const keyboard = new KeyboardController(stage, actions);
+    key('keydown', 'KeyW');
+    stage.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }));
+    keyboard.setEnabled(false);
+    key('keydown', 'KeyF');
+    key('keydown', 'ArrowUp');
+    stage.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }));
+    expect(keyboard.pressed.size).toBe(0);
+    expect(keyboard.consumeWheelDegrees()).toBe(0);
+    expect(actions).not.toHaveBeenCalled();
+    keyboard.setEnabled(true);
+    key('keydown', 'KeyW');
+    expect(keyboard.pressed.has('KeyW')).toBe(true);
+    key('keyup', 'KeyW');
+  });
+});

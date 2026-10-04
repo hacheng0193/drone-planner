@@ -4,8 +4,6 @@ import { el } from '../../util/dom';
 import { stickVector, touchToInput, type StickValue } from './touchMath';
 
 const ZERO: StickValue = { x: 0, y: 0 };
-/** Knob travel from the pad centre, in px; matches the 120 px pad and 52 px knob in styles.css. */
-const MAX_TRAVEL = 40;
 
 /** Coarse pointers are touch screens; `?touch` forces the controls on for desktop testing. */
 export function isTouchDevice(): boolean {
@@ -17,6 +15,8 @@ export class TouchControls {
   private left: StickValue = ZERO;
   private right: StickValue = ZERO;
   private gimbal = 0;
+  private yawLocked = false;
+  private readonly yawHeld = new Set<1 | -1>();
   private readonly resets: (() => void)[] = [];
 
   constructor(parent: HTMLElement, private readonly onAction: (code: string) => void) {
@@ -29,40 +29,74 @@ export class TouchControls {
     const gimbal = el('div', 'touch-btns touch-gimbal');
     gimbal.append(this.holdButton('▲', 1, t('controls.gimbal')), this.holdButton('▼', -1, t('controls.gimbal')));
 
+    const leftPad = this.stick('touch-stick-left', (v) => (this.left = v), () => this.yawLocked);
+    const yaw = el('div', 'touch-btns touch-yaw');
+    const turnLeft = this.holdButton('↶', -1, t('touch.turnLeft'), 'yaw');
+    turnLeft.classList.add('touch-yaw-left');
+    const turnRight = this.holdButton('↷', 1, t('touch.turnRight'), 'yaw');
+    turnRight.classList.add('touch-yaw-right');
+    const lock = this.button('🔓', t('touch.yawLock'));
+    lock.classList.add('touch-yaw-lock');
+    lock.setAttribute('aria-pressed', 'false');
+    lock.addEventListener('click', () => {
+      this.reset();
+      this.yawLocked = !this.yawLocked;
+      leftPad.classList.toggle('yaw-locked', this.yawLocked);
+      lock.textContent = this.yawLocked ? '🔒' : '🔓';
+      const label = t(this.yawLocked ? 'touch.yawUnlock' : 'touch.yawLock');
+      lock.title = label;
+      lock.setAttribute('aria-label', label);
+      lock.setAttribute('aria-pressed', String(this.yawLocked));
+      lock.blur();
+    });
+    yaw.append(turnLeft, lock, turnRight);
+
     root.append(
       el('div', 'touch-rotate', t('touch.rotate')),
-      this.stick('touch-stick-left', (v) => (this.left = v)),
+      leftPad,
       this.stick('touch-stick-right', (v) => (this.right = v)),
       actions,
       gimbal,
+      yaw,
     );
     parent.append(root);
 
-    const releaseAll = () => this.resets.forEach((r) => r());
+    const releaseAll = () => this.reset();
     window.addEventListener('blur', releaseAll);
+    window.addEventListener('resize', releaseAll);
+    document.addEventListener('fullscreenchange', releaseAll);
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) releaseAll();
     });
   }
 
   get input(): ControlInput {
-    return this.left === ZERO && this.right === ZERO && this.gimbal === 0 ? NO_INPUT : touchToInput(this.left, this.right, this.gimbal);
+    if (this.left === ZERO && this.right === ZERO && this.gimbal === 0 && this.yawHeld.size === 0) return NO_INPUT;
+    const yawButtons = this.yawHeld.size === 0 ? undefined : Number(this.yawHeld.has(1)) - Number(this.yawHeld.has(-1));
+    return touchToInput(this.left, this.right, this.gimbal, { yawLocked: this.yawLocked, yawButtons });
   }
 
-  private stick(className: string, set: (v: StickValue) => void): HTMLElement {
+  /** A changed viewport or mode must not keep a gesture flying behind another panel. */
+  reset(): void {
+    this.resets.forEach((r) => r());
+  }
+
+  private stick(className: string, set: (v: StickValue) => void, lockX: () => boolean = () => false): HTMLElement {
     const pad = el('div', `touch-stick ${className}`);
     const knob = el('div', 'touch-knob');
     pad.append(knob);
     let active: number | null = null;
     const move = (e: PointerEvent) => {
       const r = pad.getBoundingClientRect();
+      const maxTravel = Math.max(1, (pad.clientWidth - knob.offsetWidth) / 2);
       let dx = e.clientX - (r.left + r.width / 2);
+      if (lockX()) dx = 0;
       let dy = e.clientY - (r.top + r.height / 2);
-      set(stickVector(dx, dy, MAX_TRAVEL));
+      set(stickVector(dx, dy, maxTravel));
       const len = Math.hypot(dx, dy);
-      if (len > MAX_TRAVEL) {
-        dx *= MAX_TRAVEL / len;
-        dy *= MAX_TRAVEL / len;
+      if (len > maxTravel) {
+        dx *= maxTravel / len;
+        dy *= maxTravel / len;
       }
       knob.style.transform = `translate(${dx}px, ${dy}px)`;
     };
@@ -99,21 +133,24 @@ export class TouchControls {
     return b;
   }
 
-  /** Gimbal is a held dial: tilts while pressed. */
-  private holdButton(label: string, direction: 1 | -1, title: string): HTMLButtonElement {
+  /** Held controls stop on release, cancellation, focus loss, or a viewport change. */
+  private holdButton(label: string, direction: 1 | -1, title: string, axis: 'gimbal' | 'yaw' = 'gimbal'): HTMLButtonElement {
     const b = this.button(label, title);
     let active: number | null = null;
     const release = () => {
       active = null;
       b.classList.remove('down');
-      if (this.gimbal === direction) this.gimbal = 0;
+      if (axis === 'yaw') this.yawHeld.delete(direction);
+      else if (this.gimbal === direction) this.gimbal = 0;
     };
     b.addEventListener('pointerdown', (e) => {
+      if (active !== null) return;
       e.preventDefault();
       active = e.pointerId;
       b.setPointerCapture(e.pointerId);
       b.classList.add('down');
-      this.gimbal = direction;
+      if (axis === 'yaw') this.yawHeld.add(direction);
+      else this.gimbal = direction;
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
       b.addEventListener(type, (e) => {
