@@ -92,7 +92,7 @@ button, input, select { font: inherit; color: inherit; }
   .topbar .info { font-size: 0; }
   .topbar .info::before { content: 'ⓘ'; font-size: 16px; }
 }
-.minimap { position: absolute; right: 12px; bottom: 40px; width: 220px; height: 170px; z-index: 6; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
+.minimap { position: absolute; right: 12px; bottom: 40px; width: 260px; height: 230px; z-index: 6; border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
 .minimap .leaflet-control-attribution { font-size: 9px; line-height: 1.2; max-width: 100%; white-space: normal; }
 .minimap .leaflet-control-zoom a { width: 22px; height: 22px; line-height: 22px; font-size: 14px; }
 .minimap-drone-icon { background: none; border: none; }
@@ -190,7 +190,7 @@ body.touch .touch-controls { display: block; }
 body.touch .hud-hint { display: none; }
 @media (orientation: landscape) {
   body.touch .hud-stats { left: 150px; bottom: 34px; font-size: 13px; }
-  body.touch .minimap:not(.large) { top: 12px; right: 108px; bottom: auto; width: 130px; height: 100px; }
+  body.touch .minimap:not(.large):not(.radar-map) { top: 12px; right: 108px; bottom: auto; width: 130px; height: 100px; }
 }
 .dock-toggle { display: none; }
 body.touch .dock-toggle { display: block; position: absolute; right: 8px; top: 3px; z-index: 2; padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: #151a21; color: var(--fg); font-size: 13px; }
@@ -198,3 +198,30 @@ body.touch .dock-toggle { display: block; position: absolute; right: 8px; top: 3
 .dock.collapsed > :not(.dock-toggle) { display: none; }
 .hud.stats-compact .hud-stats .mode, .hud.stats-compact .hud-stats .hud-extra { display: none; }
 .hud.stats-hidden .hud-stats > :not(.hud-warn) { display: none; }
+
+/* Navigation controls stay upright while the circular radar follows heading. */
+#flight-overlay .navigation-radar { pointer-events: auto; }
+#stage:has(.navigation-radar) .hud-compass, #flight-overlay:has(.navigation-radar) .hud-compass { display: none; }
+.navigation-controls { position: absolute; z-index: 1000; left: 6px; right: 6px; bottom: 25px; display: flex; flex-wrap: wrap; gap: 4px; padding: 5px; border-radius: 6px; background: rgba(12, 18, 28, .9); color: #fff; font-size: 11px; }
+.navigation-distance { width: 100%; font-variant-numeric: tabular-nums; }
+.navigation-controls button, .radar-open { border: 1px solid #74628e; border-radius: 4px; background: #282039; color: #eee; padding: 3px 6px; font-size: 11px; cursor: pointer; }
+.navigation-controls button:disabled { opacity: .45; cursor: default; }
+.takeoff-prompt .navigation-pick { grid-column: 1 / -1; background: #7137a2; color: #fff; }
+.navigation-radar { position: absolute; top: 58px; right: 12px; width: 176px; z-index: 7; text-align: center; color: white; }
+.radar-viewport { position: relative; width: 176px; height: 176px; border: 2px solid rgba(255,255,255,.65); border-radius: 50%; overflow: hidden; background: #1b2530; box-shadow: 0 4px 20px #0008; }
+.radar-rotor { position: absolute; width: 260px; height: 260px; left: -44px; top: -44px; transform-origin: center; }
+.radar-map.minimap { position: absolute; inset: 0; width: 260px; height: 260px; border: 0; border-radius: 0; box-shadow: none; pointer-events: none; }
+.radar-drone, .radar-target, .radar-north { position: absolute; z-index: 1000; left: calc(50% - 10px); top: calc(50% - 10px); width: 20px; height: 20px; line-height: 20px; text-shadow: 0 1px 3px #000, 1px 0 3px #000; pointer-events: none; }
+.radar-drone { color: #4cc2ff; font-size: 26px; }
+.radar-target { color: #e6baff; font-size: 20px; }
+.radar-target.offscreen { border-radius: 50%; background: #562682; }
+.radar-target[hidden] { display: none; }
+.radar-north { font-size: 12px; font-weight: bold; }
+.radar-distance { margin-top: 5px; font-size: 12px; font-variant-numeric: tabular-nums; text-shadow: 0 1px 4px #000; }
+.navigation-radar > .leaflet-control-attribution { float: none; margin-top: 4px; font-size: 9px; line-height: 1.2; background: rgba(0,0,0,.7); color: #eee; }
+.navigation-radar .leaflet-control-attribution a { color: #9fd3ff; }
+.navigation-radar .google-logo { height: 16px; width: auto; vertical-align: middle; }
+@media (max-width: 700px), (pointer: coarse) {
+  .navigation-radar { top: 58px; right: max(12px, env(safe-area-inset-right)); transform: scale(.75); transform-origin: top right; }
+  body.touch .minimap:not(.large):not(.radar-map) { top: auto; right: 12px; bottom: 80px; width: 260px; height: 230px; }
+}

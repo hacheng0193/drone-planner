@@ -51,7 +51,44 @@ describe('Minimap', () => {
     minimap.update({ ...t, lat: 25.05 });
     expect(map.getCenter().lat).toBeCloseTo(25.04, 5);
     click(root.querySelector('.minimap-recenter')!);
-    minimap.update({ ...t, lat: 25.05 });
-    expect(map.getCenter().lat).toBeCloseTo(25.05, 5);
+    expect(root.querySelector('.takeoff-prompt')).toBeNull();
+    minimap.update({ ...t, lat: 25.06 });
+    expect(map.getCenter().lat).toBeCloseTo(25.06, 5);
+  });
+});
+
+
+describe('navigation maps', () => {
+  const telemetry = { lon: 121.56, lat: 25.04, heading: 90, hfovRad: 1.2, takeoff: { lon: 121.56, lat: 25.03 } };
+
+  it('sets a shared destination without moving takeoff and clears both indicators', () => {
+    const { stage, root, map, minimap, onPickTakeoff } = setup();
+    minimap.update(telemetry);
+    map.fire('click', { latlng: L.latLng(25.05, 121.56) });
+    const navigate = root.querySelector('.navigation-pick');
+    expect(navigate).not.toBeNull();
+    click(navigate!);
+    expect(onPickTakeoff).not.toHaveBeenCalled();
+    expect(root.querySelector('.navigation-distance')?.textContent).toContain('1.1 km');
+    const radar = stage.querySelector<HTMLElement>('.navigation-radar')!;
+    expect(radar.querySelector<HTMLElement>('.radar-target')?.hidden).toBe(false);
+    expect(radar.querySelector('.radar-target')?.textContent).toBe('▲');
+    expect(radar.querySelector<HTMLElement>('.radar-target')?.style.transform).toContain('rotate(-90deg)');
+    expect(radar.querySelector<HTMLElement>('.radar-rotor')?.style.transform).toBe('rotate(-90deg)');
+    click(root.querySelector('.navigation-clear')!);
+    expect(radar.querySelector<HTMLElement>('.radar-target')?.hidden).toBe(true);
+    expect(root.querySelector<HTMLButtonElement>('.navigation-clear')?.disabled).toBe(true);
+  });
+
+  it('keeps return guidance tied to takeoff while the interactive map is hidden', () => {
+    const { stage, root, minimap } = setup();
+    minimap.update(telemetry);
+    click(root.querySelector('.navigation-home')!);
+    expect(root.querySelector('.navigation-distance')?.textContent).toContain('1.1 km');
+    minimap.toggle();
+    minimap.update({ ...telemetry, takeoff: { lon: 121.56, lat: 25.04 } });
+    expect(stage.querySelector('.radar-distance')?.textContent).toContain('已抵達');
+    minimap.toggle();
+    expect(root.querySelector('.navigation-distance')?.textContent).toContain('已抵達');
   });
 });

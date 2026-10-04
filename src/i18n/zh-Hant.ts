@@ -48,6 +48,12 @@ export const zhHant = {
   'err.tileSchedule': '圖磚請求無法排程',
   'minimap.googleFailed': '小地圖無法使用 Google 2D 地圖:{reason}',
 
+  'minimap.openNavigation': '開啟導航地圖',
+  'minimap.clearNavigation': '清除導航',
+  'minimap.returnHome': '導航回起飛點',
+  'minimap.navigateHere': '導航到這裡',
+  'minimap.navigationIdle': '點地圖設定目的地',
+  'minimap.arrived': '已抵達（10 m 內）',
   'minimap.size': '放大 / 縮小小地圖',
   'minimap.recenter': '回到無人機位置',
   'minimap.takeoffQuestion': '將起飛點改到這裡?',

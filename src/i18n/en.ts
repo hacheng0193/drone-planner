@@ -49,6 +49,12 @@ export const en: Record<MessageKey, string> = {
   'err.tileSchedule': 'Could not schedule the tile request',
   'minimap.googleFailed': 'The minimap cannot use Google 2D maps: {reason}',
 
+  'minimap.openNavigation': 'Open navigation map',
+  'minimap.clearNavigation': 'Clear navigation',
+  'minimap.returnHome': 'Guide to takeoff',
+  'minimap.navigateHere': 'Navigate here',
+  'minimap.navigationIdle': 'Click map to set destination',
+  'minimap.arrived': 'Arrived (within 10 m)',
   'minimap.size': 'Enlarge / shrink minimap',
   'minimap.recenter': 'Back to the drone',
   'minimap.takeoffQuestion': 'Move the takeoff point here?',
