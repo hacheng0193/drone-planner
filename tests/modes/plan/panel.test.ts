@@ -36,3 +36,17 @@ it('does not apply invalid edits or reorder with duplicate IDs', () => {
   expect(root.querySelector('[role=alert]')!.textContent).toBeTruthy();
   expect(()=>store.reorderShots(['x'])).toThrow();
 });
+
+it('edits AGL through a known surface and shows the new name after a project switch', async () => {
+  const p = createProject();
+  p.shots = [newShot({lat:25,lon:121,height:100,heading:0,pitch:-20,time:'2026-10-04T08:00:00Z',profileId:'mini4pro',lensIndex:0,aspect:'16:9'},30)];
+  const persist = new LocalProjectStore(new MemoryStorage());
+  const store = new AppStore(p,persist,()=>{}),root=document.createElement('div');
+  new PlanPanel(root,store,()=>{},()=>{},()=>{}).render();
+  const agl=root.querySelector<HTMLInputElement>('[name=altAgl]')!;
+  expect(agl.disabled).toBe(false);agl.value='60';agl.dispatchEvent(new Event('input'));
+  root.querySelector('form')!.dispatchEvent(new Event('submit',{cancelable:true}));
+  expect(store.get().shots[0]).toMatchObject({height:130,altAgl:60});
+  const next={...createProject(),name:'Second project'};await store.openProject(next);
+  expect(root.querySelector<HTMLInputElement>('[aria-label="專案名稱"]')!.value).toBe('Second project');
+});

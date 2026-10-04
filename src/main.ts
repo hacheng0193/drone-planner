@@ -17,6 +17,7 @@ import { loadOrCreateProject } from './state/bootstrap';
 import { newShot, type Shot, type ViewState } from './state/project';
 import { nearestNeighborShots } from './engine/shot';
 import { PlanMode } from './modes/plan/PlanMode';
+import { ProjectManager } from './ui/projectManager';
 import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
 import { readFlag, resolveStorage, writeFlag } from './storage/safeStorage';
@@ -233,9 +234,10 @@ async function main(): Promise<void> {
 
   const capture = async () => {
     if (planning) return;
+    const projectId = store.get().id;
     try {
       const shot = await explore.captureShot(!googleContent);
-      if (planning) return;
+      if (planning || store.get().id !== projectId) return;
       store.addShot(shot);
       stage.classList.remove('flash');
       void stage.offsetWidth; // restart the flash animation
@@ -282,7 +284,7 @@ async function main(): Promise<void> {
   }
   new FlightFullscreen(document.getElementById('app')!, overlay, () => explore.layout());
 
-  const gotoShot = (shot: Shot) => {
+  const gotoShot = (shot: ViewState) => {
     if (shot.profileId !== store.get().droneProfileId && DRONE_PROFILES.some((p) => p.id === shot.profileId)) {
       store.setDroneProfile(shot.profileId);
       topbar.setProfile(shot.profileId);
@@ -300,6 +302,7 @@ async function main(): Promise<void> {
     onSelect: gotoShot,
     onError: (e) => toast(e instanceof Error ? e.message : String(e), 'warn', 10000),
     onAdd: () => { void (async () => {
+      const projectId = store.get().id;
       const selected = plan.panel.selected;
       let shot: Shot;
       try {
@@ -307,6 +310,7 @@ async function main(): Promise<void> {
           ? newShot(selected, selected.altAgl, !googleContent ? selected.thumbnail : undefined)
           : await explore.captureShot(!googleContent);
       } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); return; }
+      if (store.get().id !== projectId) return;
       store.addShot(shot);
       if (planning) plan.select(shot);
     })(); },
@@ -322,6 +326,25 @@ async function main(): Promise<void> {
     if (!active && plan.panel.selected) gotoShot(plan.panel.selected);
   };
   topbar.modeButton.addEventListener('click', () => setPlanning(!planning));
+
+  const projectManager = new ProjectManager(ui, store, projects, {
+    allowThumbnails: !googleContent,
+    beforeSwitch: () => {
+      store.setLastView(planning ? plan.panel.selected ?? explore.currentView() : explore.currentView());
+    },
+    onOpened: (project) => {
+      setPlanning(false);
+      topbar.setProfile(project.droneProfileId);
+      explore.resetLens();
+      if (project.lastView) gotoShot(project.lastView);
+      else if (project.shots[0]) gotoShot(project.shots[0]);
+      else {
+        timePanel.setInstant(new Date(project.dateTime));
+        void explore.teleport(DEFAULT_START.lat, DEFAULT_START.lon);
+      }
+    },
+  });
+  topbar.projectsButton.addEventListener('click', () => projectManager.show());
 
   const filmstrip = new Filmstrip(filmSlot, {
     onCapture: () => void capture(),

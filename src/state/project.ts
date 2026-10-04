@@ -6,6 +6,8 @@ export const SCHEMA_VERSION = 1;
 export type ShotAction = 'photo' | 'videoStart' | 'videoStop' | 'none';
 export const SHOT_ACTIONS: readonly ShotAction[] = ['photo', 'videoStart', 'videoStop', 'none'];
 
+export interface GeoPosition { lat: number; lon: number; height: number; }
+
 /** Everything needed to reproduce one camera view. */
 export interface ViewState {
   lat: number;
@@ -23,6 +25,7 @@ export interface ViewState {
 }
 
 export interface Shot extends ViewState {
+  target?: GeoPosition | null;
   id: string;
   /** Height above ground when captured; null if ground was unknown. */
   altAgl: number | null;
@@ -33,6 +36,8 @@ export interface Shot extends ViewState {
 }
 
 export interface Project {
+  /** Model surface estimate or manually entered WGS84 takeoff reference. */
+  takeoff?: GeoPosition | null;
   id: string;
   schemaVersion: number;
   name: string;
@@ -71,6 +76,11 @@ const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFin
 const isStr = (v: unknown): v is string => typeof v === 'string';
 const isIsoDate = (v: unknown): v is string => isStr(v) && !Number.isNaN(Date.parse(v));
 
+export function parseGeoPosition(raw: unknown): GeoPosition | null {
+  if (!isObj(raw) || !isNum(raw.lat) || Math.abs(raw.lat) > 90 || !isNum(raw.lon) || Math.abs(raw.lon) > 180 || !isNum(raw.height)) return null;
+  return { lat: raw.lat, lon: raw.lon, height: raw.height };
+}
+
 export function parseViewState(raw: unknown): ViewState | null {
   if (!isObj(raw)) return null;
   const { lat, lon, height, heading, pitch, time, profileId, lensIndex, aspect } = raw;
@@ -87,17 +97,21 @@ function parseShot(raw: unknown): Shot | null {
   const view = parseViewState(raw);
   if (!view || !isObj(raw)) return null;
   const { id, altAgl, action, holdSec, thumbnail } = raw;
+  const target = raw.target == null ? raw.target : parseGeoPosition(raw.target);
+  if (raw.target != null && !target) return null;
   const agl = altAgl === null ? null : isNum(altAgl) ? altAgl : undefined;
   if (!isStr(id) || agl === undefined) return null;
   if (!SHOT_ACTIONS.includes(action as ShotAction)) return null;
   if (!isNum(holdSec) || holdSec < 0) return null;
   if (thumbnail !== undefined && !isStr(thumbnail)) return null;
-  return { ...view, id, altAgl: agl, action: action as ShotAction, holdSec, ...(isStr(thumbnail) ? { thumbnail } : {}) };
+  return { ...view, id, altAgl: agl, action: action as ShotAction, holdSec, ...(raw.target !== undefined ? { target: target as GeoPosition | null } : {}), ...(isStr(thumbnail) ? { thumbnail } : {}) };
 }
 
 export function parseProject(raw: unknown): Project | null {
   if (!isObj(raw) || raw.schemaVersion !== SCHEMA_VERSION) return null;
   const { id, name, ownerId, createdAt, updatedAt, droneProfileId, dateTime, lastView, shots } = raw;
+  const takeoff = raw.takeoff == null ? raw.takeoff : parseGeoPosition(raw.takeoff);
+  if (raw.takeoff != null && !takeoff) return null;
   const owner = ownerId === null ? null : isStr(ownerId) ? ownerId : undefined;
   if (!isStr(id) || !isStr(name) || !isStr(droneProfileId) || owner === undefined) return null;
   if (!isIsoDate(createdAt) || !isIsoDate(updatedAt) || !isIsoDate(dateTime)) return null;
@@ -113,5 +127,6 @@ export function parseProject(raw: unknown): Project | null {
     dateTime,
     lastView: lastView == null ? null : parseViewState(lastView),
     shots: shots.map(parseShot).filter((s): s is Shot => s !== null),
+    ...(raw.takeoff !== undefined ? { takeoff: takeoff as GeoPosition | null } : {}),
   };
 }

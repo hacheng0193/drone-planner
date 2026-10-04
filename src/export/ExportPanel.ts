@@ -37,6 +37,15 @@ export class ExportPanel {
     const speedLabel=el('label',undefined,t('export.speed'));speedLabel.append(speed);
     const confirm=el('input');confirm.type='checkbox';
     const confirmLabel=el('label','export-confirm',t('export.confirm'));confirmLabel.prepend(confirm);
+    let projectId=store.get().id;
+    let reference=store.get().takeoff;
+    if(reference)takeoff.value=String(reference.height);
+    store.subscribe(p=>{
+      const changed=p.id!==projectId;
+      if(changed){projectId=p.id;sequence++;this.template=null;file.value='';status.textContent='';confirm.checked=false;}
+      if(changed || p.takeoff!==reference){reference=p.takeoff;takeoff.value=p.takeoff?String(p.takeoff.height):'';confirm.checked=false;}
+    });
+    takeoff.addEventListener('input',()=>{confirm.checked=false;});
     const buttons=el('div','plan-tools');
     for(const kind of ['kmz','wpml'] as const) {
       const button=el('button',undefined,t(`export.${kind}`));button.type='button';

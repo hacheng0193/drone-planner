@@ -6,6 +6,7 @@ import { DRONE_PROFILES, getProfile, lensLabel } from '../../profiles/drones';
 import type { AppStore } from '../../state/appStore';
 import { SHOT_ACTIONS, type Shot } from '../../state/project';
 import { el } from '../../util/dom';
+import { aimShot } from '../../engine/planning';
 
 export class PlanPanel {
   private selectedId: string | null = null;
@@ -14,9 +15,13 @@ export class PlanPanel {
   private readonly list = el('div', 'plan-list');
   private readonly editor = el('div', 'plan-editor');
   readonly exportSlot = el('div', 'plan-exports');
+  private readonly name = el('input');
+  private readonly takeoffSlot = el('section', 'takeoff-panel');
+  private lastTakeoff: unknown;
 
-  constructor(parent: HTMLElement, private readonly store: AppStore, private readonly onSelect: (s: Shot | null) => void, onAdd: () => void, onFit: () => void) {
-    const name = el('input');
+  constructor(parent: HTMLElement, private readonly store: AppStore, private readonly onSelect: (s: Shot | null) => void, onAdd: () => void, onFit: () => void,
+    private readonly h: {onPickTarget?:()=>void;onPickTakeoff?:()=>void;onSample?:(s:Shot)=>void} = {}) {
+    const name = this.name;
     name.value = store.get().name;
     name.setAttribute('aria-label', t('plan.name'));
     name.addEventListener('change', () => {
@@ -27,7 +32,7 @@ export class PlanPanel {
     tools.append(this.button('plan.add', onAdd), this.button('plan.sort', () => {
       store.reorderShots(nearestNeighborShots(store.get().shots).map(s => s.id));
     }), this.button('plan.fit', onFit));
-    parent.append(el('h2', undefined, t('plan.title')), name, tools, this.list, this.editor, this.exportSlot);
+    parent.append(el('h2', undefined, t('plan.title')), name, tools, this.takeoffSlot, this.list, this.editor, this.exportSlot);
     store.subscribe(() => this.render());
   }
 
@@ -35,6 +40,8 @@ export class PlanPanel {
   select(id: string): void { this.selectedId = id; this.lastShots = null; this.render(); }
 
   render(): void {
+    if (document.activeElement !== this.name) this.name.value = this.store.get().name;
+    if (this.lastTakeoff !== this.store.get().takeoff || !this.takeoffSlot.childNodes.length) this.renderTakeoff();
     const shots = this.store.get().shots;
     if (shots === this.lastShots) return;
     this.lastShots = shots;
@@ -56,6 +63,23 @@ export class PlanPanel {
     }
   }
 
+  private renderTakeoff(): void {
+    const position = this.store.get().takeoff;
+    this.lastTakeoff = position;
+    this.takeoffSlot.replaceChildren(el('strong',undefined,t('plan.takeoffTitle')));
+    if (this.h.onPickTakeoff) this.takeoffSlot.append(this.button('plan.pickTakeoff',this.h.onPickTakeoff));
+    if (!position) {this.takeoffSlot.append(el('small',undefined,t('plan.noTakeoff')));return;}
+    const inputs = (['lat','lon','height'] as const).map(k => {
+      const input=el('input');input.type='number';input.step='any';input.value=String(position[k]);input.dataset.takeoff=k;
+      const label=el('label',undefined,t(`plan.${k}`));label.append(input);this.takeoffSlot.append(label);return input;
+    });
+    const error=el('p','plan-error');error.setAttribute('role','alert');
+    this.takeoffSlot.append(this.button('plan.takeoffSave',()=>{try{
+      if(inputs.some(e=>!e.value.trim()))throw new Error();
+      this.store.setTakeoff({lat:Number(inputs[0].value),lon:Number(inputs[1].value),height:Number(inputs[2].value)});
+    }catch{error.textContent=t('plan.invalid');}}),error,el('small',undefined,t('plan.takeoffEstimate')));
+  }
+
   private button(key: MessageKey, run: () => void): HTMLButtonElement {
     const b = el('button', undefined, t(key)); b.type = 'button'; b.addEventListener('click', run); return b;
   }
@@ -73,8 +97,27 @@ export class PlanPanel {
       const input = el('input'); input.type = 'number'; input.step = 'any'; input.required = true;
       input.min = String(min); input.max = String(max); input.value = String(s[name]); field(name, key, input);
     }
-    const agl = el('input'); agl.readOnly = true; agl.value = s.altAgl === null ? t('plan.unknown') : s.altAgl.toFixed(1); field('altAgl','plan.agl',agl);
+    const agl = el('input'); agl.type='number';agl.step='any';agl.min='0';agl.max='15000';agl.disabled=s.altAgl===null;
+    agl.value=s.altAgl===null?'':String(s.altAgl);agl.placeholder=t('plan.unknown');field('altAgl','plan.aglEdit',agl);
+    const height=form.elements.namedItem('height') as HTMLInputElement;
+    const sameLocation=()=>Number((form.elements.namedItem('lat') as HTMLInputElement).value)===s.lat && Number((form.elements.namedItem('lon') as HTMLInputElement).value)===s.lon;
+    agl.addEventListener('input',()=> {if(s.altAgl!==null && sameLocation() && agl.value.trim())height.value=String(s.height-s.altAgl+Number(agl.value));});
+    height.addEventListener('input',()=> {if(s.altAgl!==null && sameLocation())agl.value=String(Number(height.value)-(s.height-s.altAgl));});
+    for(const k of ['lat','lon']) (form.elements.namedItem(k) as HTMLInputElement).addEventListener('input',()=> {
+      agl.disabled=s.altAgl===null || !sameLocation();if(agl.disabled)agl.value='';else agl.value=String(Number(height.value)-(s.height-s.altAgl!));
+    });
+    if(this.h.onSample)form.append(this.button('plan.sample',()=>this.h.onSample!(s)));
+    if(s.altAgl===null)form.append(el('small',undefined,t('plan.groundUnknown')));
     form.append(el('small', undefined, t('plan.clearance')));
+    if(this.h.onPickTarget)form.append(this.button('plan.pickTarget',this.h.onPickTarget));
+    if(s.target) {
+      form.append(el('small',undefined,`${t('plan.target')}: ${s.target.lat.toFixed(6)}, ${s.target.lon.toFixed(6)} · ${s.target.height.toFixed(1)} m`),
+        this.button('plan.clearTarget',()=>this.store.updateShot(s.id,{target:null})),el('small',undefined,t('plan.targetNote')));
+      // Check the unconstrained orientation using a broad profile solely to display a limit warning.
+      const maxPitch=getProfile(s.profileId).gimbalPitchRange[1];
+      const targetView=aimShot({...s,profileId:'mini4pro'},s.target);
+      if(targetView.pitch>=maxPitch)form.append(el('small','plan-error',t('plan.targetLimit')));
+    }
     const zone = timeZoneAt(s.lat, s.lon), local = utcToZoned(new Date(s.time), zone);
     const time = el('input'); time.type = 'datetime-local'; time.required = true;
     time.value = `${local.date}T${String(Math.floor(local.minutes / 60)).padStart(2,'0')}:${String(local.minutes % 60).padStart(2,'0')}`;

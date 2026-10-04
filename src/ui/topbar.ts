@@ -12,6 +12,7 @@ export class TopBar {
   readonly welcomeButton = el('button', 'welcome-help', '?');
   readonly dockButton = el('button', 'dock-toggle', '◷');
   readonly modeButton = el('button', 'mode-switch', t('mode.plan'));
+  readonly projectsButton = el('button', 'projects-switch', t('projects.title'));
   controlsHelp!: ControlsHelp;
   private readonly profileSelect = el('select');
   private readonly lensLabel = el('span', 'lens');
@@ -57,6 +58,7 @@ export class TopBar {
     this.welcomeButton.setAttribute('aria-label', t('welcome.helpTitle'));
     helpSlot.after(this.welcomeButton);
     parent.append(root);
+    this.modeButton.after(this.projectsButton);
     this.profileSelect.after(this.dockButton);
   }
 

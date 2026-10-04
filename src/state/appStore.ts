@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { StorageFullError, type ProjectStore } from '../storage/ProjectStore';
 import { debounce, type Debounced } from '../util/debounce';
-import type { Project, Shot, ViewState } from './project';
+import { parseGeoPosition, parseViewState, type GeoPosition, type Project, type Shot, type ViewState } from './project';
 import { editShot, type ShotEdit } from '../engine/shot';
 
 type Listener = (project: Project) => void;
@@ -11,6 +11,8 @@ export class AppStore {
   private project: Project;
   private readonly listeners = new Set<Listener>();
   private readonly scheduleSave: Debounced<[]>;
+  private pendingSave: Promise<boolean> = Promise.resolve(true);
+  private transitioning = false;
 
   constructor(
     initial: Project,
@@ -58,6 +60,34 @@ export class AppStore {
     this.update((p) => ({ ...p, name: name.trim() }));
   }
 
+  setTakeoff(position: GeoPosition | null): void {
+    if (position !== null && !parseGeoPosition(position)) throw new Error('Invalid takeoff position');
+    this.update(p => ({ ...p, takeoff: position }));
+  }
+
+  /** Async map results only apply while the exact shot is still current. */
+  applyPlannedShot(expected: Shot, next: Shot): boolean {
+    if (!this.project.shots.includes(expected) || next.id !== expected.id) return false;
+    const validated = editShot(next, {});
+    this.update(p => ({ ...p, shots: p.shots.map(s => s === expected ? validated : s) }));
+    return true;
+  }
+
+  async openProject(next: Project): Promise<void> {
+    if (this.transitioning) throw new Error('Project transition already in progress');
+    this.transitioning = true;
+    try {
+      const current = this.project;
+      if (!await this.flush()) throw new Error(t('save.failed', { message: t('projects.saveBeforeSwitch') }));
+      if (this.project !== current) throw new Error(t('projects.editedWhileSwitching'));
+      await this.persist.save(next);
+      if (this.project !== current) throw new Error(t('projects.editedWhileSwitching'));
+      this.scheduleSave.cancel();
+      this.project = next;
+      for (const listener of this.listeners) listener(next);
+    } finally { this.transitioning = false; }
+  }
+
   /** Google Maps content must not be stored, so thumbnails are dropped while a Google source is active. */
   stripThumbnails(): void {
     if (!this.project.shots.some((s) => s.thumbnail !== undefined)) return;
@@ -76,12 +106,14 @@ export class AppStore {
   }
 
   setLastView(view: ViewState): void {
-    this.update((p) => ({ ...p, lastView: view }));
+    const lastView = parseViewState(view);
+    if (!lastView) throw new Error('Invalid view');
+    this.update((p) => ({ ...p, lastView }));
   }
 
-  async flush(): Promise<void> {
+  async flush(): Promise<boolean> {
     this.scheduleSave.cancel();
-    await this.saveNow();
+    return this.saveNow();
   }
 
   private update(change: (p: Project) => Project): void {
@@ -90,12 +122,13 @@ export class AppStore {
     this.scheduleSave();
   }
 
-  private async saveNow(): Promise<void> {
-    try {
-      await this.persist.save(this.project);
-    } catch (e) {
-      this.onSaveError(e);
-    }
+  private saveNow(): Promise<boolean> {
+    const snapshot = this.project;
+    this.pendingSave = this.pendingSave.then(async () => {
+      try { await this.persist.save(snapshot); return true; }
+      catch (e) { this.onSaveError(e); return false; }
+    });
+    return this.pendingSave;
   }
 }
 
