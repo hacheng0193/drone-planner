@@ -46,8 +46,6 @@ export class PlanMode {
   setActive(active:boolean): void {
     if (!active) this.samples.cancel();
     this.active=active; this.root.hidden=!active;
-    this.o.viewer.scene.requestRenderMode=active;
-    this.o.viewer.scene.maximumRenderTimeChange=active?Number.POSITIVE_INFINITY:0;
     if(active && !this.scene) this.scene=new PlanScene(this.overview,this.o.source(),id=>this.panel.select(id),this.o.onError,{
       onMove:(id,p)=>void this.moveShot(id,p),onPick:(mode,p)=>this.picked(mode,p),
     });

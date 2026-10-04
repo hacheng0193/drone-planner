@@ -23,8 +23,10 @@ export function createViewer(container: HTMLElement): Viewer {
     fullscreenButton: false,
     infoBox: false,
     selectionIndicator: false,
-    shadows: true,
+    shadows: false,
     terrainShadows: ShadowMode.ENABLED,
+    requestRenderMode: true,
+    maximumRenderTimeChange: Number.POSITIVE_INFINITY,
   });
   viewer.shadowMap.softShadows = true;
   viewer.shadowMap.size = 2048;
@@ -38,6 +40,7 @@ export function createViewer(container: HTMLElement): Viewer {
 /** Cesium's default SunLight follows the clock, so this drives lighting and shadows. */
 export function setSceneTime(viewer: Viewer, instant: Date): void {
   viewer.clock.currentTime = JulianDate.fromDate(instant);
+  viewer.scene.requestRender();
 }
 
 export function applyDroneCamera(viewer: Viewer, s: DroneState, hfovRad: number): void {

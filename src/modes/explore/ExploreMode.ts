@@ -30,6 +30,7 @@ import { combineInputs, keysToInput } from './input';
 import { KeyboardController } from './keyboard';
 import { TouchControls } from './touchControls';
 import { LatestOnly } from '../../util/latestOnly';
+import { AdaptiveResolution, GroundSampleGate } from '../../engine/renderScheduling';
 
 /** 國父紀念館廣場:開闊地面,正對台北 101 */
 export const DEFAULT_START = { lat: 25.04, lon: 121.5602 };
@@ -69,6 +70,9 @@ export class ExploreMode {
   private readonly moves = new LatestOnly();
   private lastFrame = performance.now();
   private lastSample = 0;
+  private quality = new AdaptiveResolution();
+  private readonly groundSamples = new GroundSampleGate();
+  private lastCamera: {lon:number;lat:number;height:number;heading:number;pitch:number;fov:number} | null = null;
   private readonly keyboard: KeyboardController;
   private readonly hud: Hud;
   private readonly touch: TouchControls | null;
@@ -127,6 +131,7 @@ export class ExploreMode {
   async teleport(lat: number, lon: number): Promise<void> {
     const op = this.moves.begin();
     try {
+      this.lastCamera = null;
       this.o.viewer.camera.setView({
         destination: Cartesian3.fromDegrees(lon, lat, 10000),
         orientation: { heading: 0, pitch: -CesiumMath.PI_OVER_TWO, roll: 0 },
@@ -220,8 +225,22 @@ export class ExploreMode {
     if (wheel !== 0) next = adjustGimbal(next, wheel, range);
     this.drone = resolveGround(next, this.ground, this.lastSafe);
 
-    applyDroneCamera(this.o.viewer, this.drone, sensorHorizontalFovRad(this.lens.focal35));
-    this.o.onViewChange(this.currentView());
+    const d = this.drone;
+    const fov = sensorHorizontalFovRad(this.lens.focal35);
+    const previous = this.lastCamera;
+    const changed = !previous || d.lon !== previous.lon || d.lat !== previous.lat || d.height !== previous.height ||
+      d.heading !== previous.heading || d.gimbalPitch !== previous.pitch || fov !== previous.fov;
+    const scale = this.quality.update(now, dt * 1000, changed);
+    if (scale !== null) {
+      this.o.viewer.resolutionScale = scale;
+      this.o.viewer.scene.requestRender();
+    }
+    if (changed) {
+      applyDroneCamera(this.o.viewer, d, fov);
+      this.lastCamera = { lon:d.lon, lat:d.lat, height:d.height, heading:d.heading, pitch:d.gimbalPitch, fov };
+      this.o.viewer.scene.requestRender();
+      this.o.onViewChange(this.currentView());
+    }
   }
 
   /** Runs after render (picking inside preRender is unsafe), throttled. */
@@ -229,13 +248,17 @@ export class ExploreMode {
     if (!this.active) return;
     if (this.moves.busy) return;
     const now = performance.now();
-    if (now - this.lastSample < GROUND_SAMPLE_MS) return;
+    const settledScene = sceneSettled(this.o.viewer);
+    const didSample = this.groundSamples.shouldSample(now, this.drone.lon, this.drone.lat, settledScene, this.ground !== undefined);
+    if (didSample) {
+      this.ground = trustGround(
+        groundHeightAt(this.o.viewer, this.drone.lon, this.drone.lat),
+        this.drone.height,
+        settledScene,
+      );
+    }
+    if (now - this.lastSample < GROUND_SAMPLE_MS && !didSample) return;
     this.lastSample = now;
-    this.ground = trustGround(
-      groundHeightAt(this.o.viewer, this.drone.lon, this.drone.lat),
-      this.drone.height,
-      sceneSettled(this.o.viewer),
-    );
     const settled = settleSpawn(this.drone, this.ground, this.pendingAgl);
     this.drone = settled.state;
     this.pendingAgl = settled.pendingAgl;
@@ -305,6 +328,12 @@ export class ExploreMode {
     this.moves.cancel();
     this.keyboard.setEnabled(active);
     this.lastFrame = performance.now();
-    if (active) this.layout();
+    this.lastCamera = null;
+    this.quality = new AdaptiveResolution();
+    if (active) {
+      this.o.viewer.resolutionScale = 1;
+      this.layout();
+      this.o.viewer.scene.requestRender();
+    }
   }
 }

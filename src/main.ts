@@ -16,14 +16,13 @@ import { AppStore, describeSaveError } from './state/appStore';
 import { loadOrCreateProject } from './state/bootstrap';
 import { newShot, type Shot, type ViewState } from './state/project';
 import { nearestNeighborShots } from './engine/shot';
-import { PlanMode } from './modes/plan/PlanMode';
+import type { PlanMode } from './modes/plan/PlanMode';
 import { ProjectManager } from './ui/projectManager';
 import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
 import { readFlag, resolveStorage, writeFlag } from './storage/safeStorage';
 import { Filmstrip } from './ui/filmstrip';
-import { Minimap } from './ui/minimap/Minimap';
-import { createGoogleIonTiles } from './ui/minimap/googleIonTiles';
+import type { Minimap, MinimapTelemetry } from './ui/minimap/Minimap';
 import { OSM_TILES, type MinimapTiles } from './ui/minimap/tiles';
 // [Google 直連停用]
 // import { createGoogleTiles } from './ui/minimap/tiles';
@@ -38,6 +37,7 @@ import { showFatal, toast } from './ui/toast';
 import { TopBar } from './ui/topbar';
 import { FlightFullscreen } from './ui/fullscreen';
 import { throttle } from './util/throttle';
+import { LatestOnly } from './util/latestOnly';
 import { el } from './util/dom';
 
 const env = {
@@ -112,7 +112,7 @@ async function main(): Promise<void> {
   if (splash) await nextPaint();
 
   const viewer = createViewer(stage);
-  viewer.shadows = readFlag(storage, SHADOWS_KEY, true);
+  viewer.shadows = readFlag(storage, SHADOWS_KEY, false);
   if (import.meta.env.DEV) (window as unknown as { __viewer: unknown }).__viewer = viewer;
   let loaded: Awaited<ReturnType<typeof loadBestSource>>;
   try {
@@ -141,7 +141,7 @@ async function main(): Promise<void> {
   const initialView = decodeViewHash(location.hash) ?? store.get().lastView;
   let planning = false;
   let applyingShot = false;
-  let plan: PlanMode;
+  let plan: PlanMode | null = null;
   if (initialView && DRONE_PROFILES.some((p) => p.id === initialView.profileId)) store.setDroneProfile(initialView.profileId);
 
   const topbar = new TopBar(
@@ -150,7 +150,7 @@ async function main(): Promise<void> {
     (id) => {
       store.setDroneProfile(id);
       explore.resetLens();
-      if (planning && plan.panel.selected) {
+      if (planning && plan?.panel.selected) {
         const p = DRONE_PROFILES.find(p => p.id === id)!;
         store.updateShot(plan.panel.selected.id, { profileId: id, lensIndex: 0,
           pitch: Math.min(p.gimbalPitchRange[1], Math.max(p.gimbalPitchRange[0], plan.panel.selected.pitch)) });
@@ -195,6 +195,7 @@ async function main(): Promise<void> {
       enabled: viewer.shadows,
       onChange: (enabled) => {
         viewer.shadows = enabled;
+        viewer.scene.requestRender();
         writeFlag(storage, SHADOWS_KEY, enabled);
       },
     },
@@ -205,7 +206,7 @@ async function main(): Promise<void> {
   const syncView = throttle((v: ViewState) => history.replaceState(null, '', encodeViewHash(v)), 1000);
   const persistView = () => {
     syncView.flush();
-    store.setLastView(planning ? plan.panel.selected ?? explore.currentView() : explore.currentView());
+    store.setLastView(planning ? plan?.panel.selected ?? explore.currentView() : explore.currentView());
     void store.flush();
   };
   window.addEventListener('pagehide', persistView);
@@ -214,23 +215,8 @@ async function main(): Promise<void> {
   });
 
   // The 2D map comes from the same provider as the 3D scene (Google ToS: no Google content on non-Google maps).
-  const googleTiles =
-    // [Google 直連停用]
-    // loaded.source.id === 'google' && env.googleKey
-    //   ? createGoogleTiles(env.googleKey)
-    //   :
-    loaded.source.id === 'google-ion' ? createGoogleIonTiles() : null;
-  const minimapTiles: MinimapTiles | null = googleTiles
-    ? await googleTiles.catch((e: unknown) => {
-        toast(t('minimap.googleFailed', { reason: describeSourceError(e) }), 'warn', 8000);
-        return null;
-      })
-    : OSM_TILES;
-  const minimap = minimapTiles
-    ? new Minimap(overlay, minimapTiles, (lat, lon) => {
-        void explore.teleport(lat, lon).then(() => toast(t('minimap.takeoffChanged')));
-      })
-    : null;
+  let minimap: Minimap | null = null;
+  let latestTelemetry: MinimapTelemetry | null = null;
 
   const capture = async () => {
     if (planning) return;
@@ -247,8 +233,6 @@ async function main(): Promise<void> {
     }
   };
 
-  if (touch) minimap?.toggle();
-
   const explore: ExploreMode = new ExploreMode({
     viewer,
     stage,
@@ -260,7 +244,7 @@ async function main(): Promise<void> {
     onStatus: ({ lensLabel, aspect }) => topbar.setLens(`${lensLabel} · ${aspect}`),
     onNotice: (m) => toast(m, 'warn', 6000),
     onCaptureKey: () => void capture(),
-    onTelemetry: (t) => minimap?.update(t),
+    onTelemetry: (t) => { latestTelemetry = t; minimap?.update(t); },
     onToggleMinimap: () => minimap?.toggle(),
     touch,
   });
@@ -296,41 +280,64 @@ async function main(): Promise<void> {
     } finally { applyingShot = false; }
   };
 
-  plan = new PlanMode({
-    parent: ui, viewer, stage, store,
-    source: () => buildSources(loaded.source.id).find(s => s.id === loaded.source.id)!,
-    onSelect: gotoShot,
-    onError: (e) => toast(e instanceof Error ? e.message : String(e), 'warn', 10000),
-    onAdd: () => { void (async () => {
-      const projectId = store.get().id;
-      const selected = plan.panel.selected;
-      let shot: Shot;
-      try {
-        shot = selected
-          ? newShot(selected, selected.altAgl, !googleContent ? selected.thumbnail : undefined)
-          : await explore.captureShot(!googleContent);
-      } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); return; }
-      if (store.get().id !== projectId) return;
-      store.addShot(shot);
-      if (planning) plan.select(shot);
-    })(); },
-  });
+  let planLoading: Promise<PlanMode> | null = null;
+  const planEntry = new LatestOnly();
+  const ensurePlan = (): Promise<PlanMode> => {
+    if (plan) return Promise.resolve(plan);
+    if (!planLoading) planLoading = import('./modes/plan/PlanMode').then(({ PlanMode }) => {
+      plan = new PlanMode({
+        parent: ui, viewer, stage, store,
+        source: () => buildSources(loaded.source.id).find(s => s.id === loaded.source.id)!,
+        onSelect: gotoShot,
+        onError: (e) => toast(e instanceof Error ? e.message : String(e), 'warn', 10000),
+        onAdd: () => { void (async () => {
+          const projectId = store.get().id;
+          const selected = plan?.panel.selected;
+          let shot: Shot;
+          try {
+            shot = selected
+              ? newShot(selected, selected.altAgl, !googleContent ? selected.thumbnail : undefined)
+              : await explore.captureShot(!googleContent);
+          } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); return; }
+          if (store.get().id !== projectId) return;
+          store.addShot(shot);
+          if (planning) plan?.select(shot);
+        })(); },
+      });
+      return plan;
+    }).catch((e: unknown) => { planLoading = null; throw e; });
+    return planLoading;
+  };
   const setPlanning = (active: boolean) => {
+    if (!active) planEntry.cancel();
+    if (active && !plan) {
+      const op = planEntry.begin();
+      topbar.modeButton.disabled = true;
+      void ensurePlan().then(() => {
+        if (op.isCurrent()) setPlanning(true);
+      }).catch((e: unknown) => {
+        if (op.isCurrent()) toast(e instanceof Error ? e.message : String(e), 'warn', 10000);
+      }).finally(() => {
+        if (op.isCurrent()) topbar.modeButton.disabled = false;
+        op.end();
+      });
+      return;
+    }
     if (active === planning) return;
     planning = active;
     document.body.classList.toggle('planning', active);
     explore.setActive(!active);
-    plan.setActive(active);
+    plan?.setActive(active);
     topbar.modeButton.textContent = t(active ? 'mode.explore' : 'mode.plan');
     topbar.modeButton.setAttribute('aria-pressed', String(active));
-    if (!active && plan.panel.selected) gotoShot(plan.panel.selected);
+    if (!active && plan?.panel.selected) gotoShot(plan.panel.selected);
   };
   topbar.modeButton.addEventListener('click', () => setPlanning(!planning));
 
   const projectManager = new ProjectManager(ui, store, projects, {
     allowThumbnails: !googleContent,
     beforeSwitch: () => {
-      store.setLastView(planning ? plan.panel.selected ?? explore.currentView() : explore.currentView());
+      store.setLastView(planning ? plan?.panel.selected ?? explore.currentView() : explore.currentView());
     },
     onOpened: (project) => {
       setPlanning(false);
@@ -348,7 +355,7 @@ async function main(): Promise<void> {
 
   const filmstrip = new Filmstrip(filmSlot, {
     onCapture: () => void capture(),
-    onSelect: (shot) => planning ? plan.select(shot) : gotoShot(shot),
+    onSelect: (shot) => planning ? plan?.select(shot) : gotoShot(shot),
     onDelete: (id) => store.removeShot(id),
     onPlan: () => {
       store.reorderShots(nearestNeighborShots(store.get().shots).map(s => s.id));
@@ -366,7 +373,7 @@ async function main(): Promise<void> {
 
   topbar.shareButton.addEventListener('click', async () => {
     syncView.flush();
-    if (planning && plan.panel.selected) history.replaceState(null, '', encodeViewHash(plan.panel.selected));
+    if (planning && plan?.panel.selected) history.replaceState(null, '', encodeViewHash(plan.panel.selected));
     topbar.shareButton.blur();
     try {
       await navigator.clipboard.writeText(location.href);
@@ -391,8 +398,29 @@ async function main(): Promise<void> {
   });
 
   await explore.start(initialView);
+  // Keep the loading state until a safe drone height is known and its first frame is drawn.
+  await nextPaint();
   splash?.dismiss();
   if (shouldShowWelcome(storage, location.hash)) welcome.show();
+
+  // The 2D provider may take additional network round trips; it does not gate the 3D camera.
+  void (async () => {
+    const tiles: MinimapTiles | null = loaded.source.id === 'google-ion'
+      ? await import('./ui/minimap/googleIonTiles').then(({ createGoogleIonTiles }) => createGoogleIonTiles()).catch((e: unknown) => {
+          toast(t('minimap.googleFailed', { reason: describeSourceError(e) }), 'warn', 8000);
+          return null;
+        })
+      : OSM_TILES;
+    if (!tiles) return;
+    const { Minimap } = await import('./ui/minimap/Minimap');
+    minimap = new Minimap(overlay, tiles, (lat, lon) => {
+      void explore.teleport(lat, lon).then(() => toast(t('minimap.takeoffChanged')));
+    });
+    if (touch) minimap.toggle();
+    if (latestTelemetry) minimap.update(latestTelemetry);
+  })().catch((e: unknown) => {
+    toast(t('minimap.googleFailed', { reason: describeSourceError(e) }), 'warn', 8000);
+  });
 }
 
 void main();
