@@ -184,7 +184,7 @@ body.touch .touch-controls { display: block; }
 .touch-btns { position: absolute; display: flex; gap: 8px; }
 .touch-actions { left: max(12px, env(safe-area-inset-left)); top: 10px; flex-wrap: wrap; width: 84px; gap: 4px; }
 .touch-actions .touch-btn { width: 40px; height: 40px; border-radius: 20px; font-size: 15px; }
-.touch-gimbal { right: max(12px, env(safe-area-inset-right)); bottom: calc(clamp(72px, 22dvh, 104px) + max(20px, env(safe-area-inset-bottom)) + 10px); flex-direction: row; gap: 4px; }
+.touch-gimbal { right: calc(max(12px, env(safe-area-inset-right)) + clamp(72px, 22dvh, 104px) + 12px); bottom: max(20px, env(safe-area-inset-bottom)); flex-direction: column; gap: 4px; }
 .touch-btn { width: 44px; height: 44px; padding: 0; border-radius: 22px; border: 1px solid rgba(255, 255, 255, 0.5); background: rgba(0, 0, 0, 0.45); color: #fff; font-size: 17px; touch-action: none; pointer-events: auto; }
 .touch-btn.down { background: var(--accent); color: #031018; }
 .touch-gimbal .touch-btn { width: 40px; height: 40px; border-radius: 12px; }
@@ -260,8 +260,26 @@ body.touch .dock-open .hud-stats { left: 50%; top: 8px; bottom: auto; transform:
 .navigation-radar .leaflet-control-attribution a { color: #9fd3ff; }
 .navigation-radar .google-logo { height: 16px; width: auto; vertical-align: middle; }
 @media (max-width: 700px), (pointer: coarse) {
-  .navigation-radar { top: 58px; right: max(12px, env(safe-area-inset-right)); transform: scale(.75); transform-origin: top right; }
-  body.touch .minimap:not(.large):not(.radar-map) { top: auto; right: 12px; bottom: 80px; width: 260px; height: 230px; }
+  .navigation-radar { top: 8px; right: calc(max(12px, env(safe-area-inset-right)) + clamp(72px, 22dvh, 104px) + 64px); transform: scale(.75); transform-origin: top right; }
+}
+body.touch #flight-overlay > .minimap:not(.radar-map) {
+  box-sizing: border-box;
+  top: 8px;
+  left: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translateX(-50%);
+  width: min(320px, calc(100% - 320px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  height: min(230px, calc(100% - 16px));
+}
+body.touch #flight-overlay > .minimap.large:not(.radar-map) {
+  width: min(440px, calc(100% - 320px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  height: min(340px, calc(100% - 16px));
+}
+body.touch #flight-overlay:has(> .minimap:not(.radar-map):not([hidden])) > .navigation-radar { display: none; }
+@media (orientation: portrait) {
+  body.touch #flight-overlay > .minimap:not(.radar-map),
+  body.touch #flight-overlay > .minimap.large:not(.radar-map) { width: min(440px, calc(100% - 24px)); }
 }
 
 /* Planning keeps the original scene as a live camera preview. */
