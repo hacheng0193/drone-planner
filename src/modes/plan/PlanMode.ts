@@ -92,7 +92,8 @@ export class PlanMode {
       this.panel.render(); this.layout(); this.updateFlying();
       if(this.panel.selected) this.preview(this.panel.selected);
       this.previewButton.disabled=!this.o.store.get().shots.length;
-      this.scene?.render(this.o.store.get().shots,this.panel.selected?.id??null,this.o.store.get().takeoff); this.scene?.fit();
+      this.scene?.render(this.o.store.get().shots,this.panel.selected?.id??null,this.o.store.get().takeoff);
+      this.scene?.setDrone(this.o.camera.pose()); this.scene?.fit();
     } else {
       this.root.classList.remove('previewing');
       this.o.stage.style.zIndex='';

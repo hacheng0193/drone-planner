@@ -312,7 +312,7 @@ body.touch #flight-overlay:has(> .minimap:not(.radar-map):not([hidden])) > .navi
 .plan-deviation[hidden] { display:none; }
 .plan-root.overview-main .plan-actions, .plan-root.previewing .plan-actions { display:none; }
 .plan-root.drawer .plan-actions, .plan-root.drawer .mission-status { top:52px; }
-.mission-bar { position:absolute; left:calc(var(--main-left) + 12px); bottom:12px; width:calc(var(--main-width) - var(--pip-width) - 36px); box-sizing:border-box; z-index:3; display:flex; align-items:center; gap:8px; padding:6px 10px; background:rgba(11,13,16,.88); border:1px solid var(--border); border-radius:8px; pointer-events:auto; }
+.mission-bar { position:absolute; left:calc(var(--main-left) + 12px); bottom:34px; width:calc(var(--main-width) - var(--pip-width) - 36px); box-sizing:border-box; z-index:3; display:flex; align-items:center; gap:8px; padding:6px 10px; background:rgba(11,13,16,.88); border:1px solid var(--border); border-radius:8px; pointer-events:auto; }
 .plan-root.drawer .mission-bar { width:calc(var(--main-width) - 24px); }
 .mission-bar[hidden], .mission-status[hidden] { display:none; }
 .mission-bar button { background:#151a21; border:1px solid var(--border); border-radius:5px; padding:5px 8px; color:inherit; cursor:pointer; white-space:nowrap; }
@@ -337,7 +337,9 @@ body.planning .cesium-widget-credits img { max-height:14px; width:auto; }
 .plan-exports ol { padding-left:20px; }
 .plan-exports a { color:var(--accent); }
 body.planning .dock { height:66px; grid-template-rows:66px; }
-body.planning .dock > :first-child, body.planning .dock-toggle, body.planning .minimap { display:none; }
+body.planning .dock > :first-child, body.planning .dock-toggle, body.planning .minimap, body.planning .navigation-radar, body.planning .flight-fullscreen-toggle { display:none; }
+/* With the radar hidden, the compass is the only heading cue left while flying in planning. */
+body.planning #flight-overlay:has(.navigation-radar) .hud-compass { display:block; }
 body.planning .dock.collapsed .timepanel { display:grid; }
 .film-plan { margin:8px; background:#151a21; border:1px solid var(--accent); border-radius:6px; padding:8px 12px; white-space:nowrap; cursor:pointer; }
 body.planning .dock.collapsed { display:grid; }
@@ -352,7 +354,7 @@ body.planning .topbar .dock-toggle { display:none; }
   .plan-sidebar-toggle { display:block; position:absolute; left:8px; top:8px; z-index:5; padding:8px 12px; border-radius:6px; background:#151a21; border:1px solid var(--accent); cursor:pointer; }
   .plan-root.overview-main .plan-caption { top:50px; }
   /* The corner view takes the compass's top-right spot. */
-  body.planning .hud-compass { display:none; }
+  body.planning #flight-overlay .hud-compass, body.planning #flight-overlay:has(.navigation-radar) .hud-compass { display:none; }
   .plan-actions { max-width:calc(var(--main-width) - var(--pip-width) - 36px); }
 }
 @media(max-width:600px) { .mission-clock { display:none; } .mission-bar { gap:4px; padding:4px 6px; } }
