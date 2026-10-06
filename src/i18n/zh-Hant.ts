@@ -258,6 +258,22 @@ export const zhHant = {
   'film.gimbal': '雲台 {deg}°',
   'film.delete': '刪除',
   'export.speedInvalid': '速度須介於 0.1–15 m/s。',
+  'plan.updateShot': '更新此機位',
+  'plan.addHere': '新增為機位',
+  'plan.revert': '還原',
+  'plan.deviated': '已偏離 #{n}',
+  'plan.previewRoute': '▶ 預覽航線',
+  'plan.swap': '切換空拍畫面／航線圖',
+  'player.approach': '起飛 → #1（近似）· {speed} m/s',
+  'player.toward': '→ #{n} · {speed} m/s',
+  'player.photo': '#{n} 拍照',
+  'player.hover': '#{n} 懸停 {sec}s',
+  'player.timeline': '航線時間軸',
+  'player.exit': '✕ 結束預覽',
+  'player.approachNote': '起飛段為近似：實際爬升與前往首航點方式取決於 DJI 範本設定',
+  'player.wideLens': '實際任務將使用廣角鏡頭',
+  'player.play': '播放',
+  'player.pause': '暫停',
 } as const;
 
 export type MessageKey = keyof typeof zhHant;

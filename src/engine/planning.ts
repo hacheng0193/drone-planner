@@ -1,6 +1,6 @@
 import { Cartesian3, Matrix4, Transforms } from 'cesium';
 import { getProfile } from '../profiles/drones';
-import { parseGeoPosition, type GeoPosition, type Shot } from '../state/project';
+import { parseGeoPosition, type GeoPosition, type Shot, type ViewState } from '../state/project';
 import { normalizeDeg360 } from './geo';
 
 /** Orientation in the shot's ENU frame, so long distances and longitude wrap remain well-defined. */
@@ -30,4 +30,12 @@ export function moveShotToSurface(shot:Shot,surface:GeoPosition):Shot {
   // Known AGL follows the new surface. Otherwise preserve absolute height and expose the new clearance.
   next.altAgl=shot.altAgl ?? next.height-surface.height;delete next.thumbnail;
   return next.target?aimShot(next,next.target):next;
+}
+
+/** Whether the live camera no longer matches a saved view (time is ignored: it follows the time panel). */
+export function viewDiffers(a: ViewState, b: ViewState): boolean {
+  const angle = (x: number, y: number) => Math.abs(((x - y) % 360 + 540) % 360 - 180);
+  return Math.abs(a.lat - b.lat) > 2e-6 || Math.abs(a.lon - b.lon) > 2e-6 || Math.abs(a.height - b.height) > 0.3 ||
+    angle(a.heading, b.heading) > 0.5 || Math.abs(a.pitch - b.pitch) > 0.5 ||
+    a.lensIndex !== b.lensIndex || a.aspect !== b.aspect || a.profileId !== b.profileId;
 }
