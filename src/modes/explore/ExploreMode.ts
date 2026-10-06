@@ -24,7 +24,7 @@ import { newShot, type Shot, type ViewState } from '../../state/project';
 import { CHROME, stageRect } from '../../ui/layout';
 import type { MinimapTelemetry } from '../../ui/minimap/Minimap';
 import type { KeepTime } from '../../ui/timePanel';
-import { pollGamepadInput } from './gamepad';
+import { GamepadController } from './gamepad';
 import { Hud, hudModel } from './hud';
 import { combineInputs, keysToInput } from './input';
 import { KeyboardController } from './keyboard';
@@ -52,6 +52,8 @@ export interface ExploreOptions {
   onCaptureKey(): void;
   onTelemetry(t: MinimapTelemetry): void;
   onToggleMinimap(): void;
+  /** Where per-controller gamepad mappings are kept. */
+  storage: Pick<Storage, 'getItem'>;
   /** Show on-screen sticks and buttons (touch devices). */
   touch: boolean;
 }
@@ -74,6 +76,7 @@ export class ExploreMode {
   private readonly groundSamples = new GroundSampleGate();
   private lastCamera: {lon:number;lat:number;height:number;heading:number;pitch:number;fov:number} | null = null;
   private readonly keyboard: KeyboardController;
+  readonly gamepad: GamepadController;
   private readonly hud: Hud;
   private readonly touch: TouchControls | null;
   private chromeBottom: number = CHROME.bottom;
@@ -81,6 +84,7 @@ export class ExploreMode {
   constructor(private readonly o: ExploreOptions) {
     o.viewer.scene.screenSpaceCameraController.enableInputs = false;
     this.keyboard = new KeyboardController(o.stage, (code) => this.onAction(code));
+    this.gamepad = new GamepadController(o.storage, (code) => this.onAction(code));
     this.hud = new Hud(o.overlay);
     this.touch = o.touch ? new TouchControls(o.overlay, (code) => this.onAction(code)) : null;
     // preUpdate runs before Cesium checks camera changes and updates tiles for this frame, so the
@@ -219,7 +223,7 @@ export class ExploreMode {
     if (this.moves.busy) return;
 
     const range = this.profile.gimbalPitchRange;
-    const input = combineInputs(combineInputs(keysToInput(this.keyboard.pressed), pollGamepadInput()), this.touch?.input ?? NO_INPUT);
+    const input = combineInputs(combineInputs(keysToInput(this.keyboard.pressed), this.gamepad.poll()), this.touch?.input ?? NO_INPUT);
     let next = advanceDrone(this.drone, input, dt, this.speedMode, range);
     const wheel = this.keyboard.consumeWheelDegrees();
     if (wheel !== 0) next = adjustGimbal(next, wheel, range);

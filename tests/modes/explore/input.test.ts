@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { combineInputs, gamepadToInput, isTypingTarget, keysToInput } from '../../../src/modes/explore/input';
+import { DEFAULT_MAPPING, mappingToInput } from '../../../src/modes/explore/gamepadMapping';
+import { combineInputs, isTypingTarget, keysToInput } from '../../../src/modes/explore/input';
+
+const gamepadToInput = (axes: number[], buttons: { pressed: boolean }[]) => mappingToInput(DEFAULT_MAPPING, axes, buttons);
 
 describe('control input', () => {
   it('maps keys to axes', () => {
