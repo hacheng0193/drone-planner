@@ -16,31 +16,6 @@ export function keysToInput(pressed: ReadonlySet<string>): ControlInput {
   };
 }
 
-function applyDeadzone(v: number, deadzone: number): number {
-  const a = Math.abs(v);
-  if (a < deadzone) return 0;
-  return (Math.sign(v) * (a - deadzone)) / (1 - deadzone);
-}
-
-/** Standard-mapping gamepad, DJI "Mode 2": left stick = yaw/throttle, right stick = roll/pitch. */
-export function gamepadToInput(
-  axes: readonly number[],
-  buttons: readonly { pressed: boolean }[],
-  deadzone = 0.12,
-): ControlInput {
-  const a = (i: number) => applyDeadzone(axes[i] ?? 0, deadzone);
-  const b = (i: number) => (buttons[i]?.pressed ? 1 : 0);
-  // Stick Y axes point down; avoid producing -0 for a centered stick.
-  const inv = (v: number) => (v === 0 ? 0 : -v);
-  return {
-    yaw: a(0),
-    up: inv(a(1)),
-    right: a(2),
-    forward: inv(a(3)),
-    gimbal: b(5) - b(4),
-  };
-}
-
 const clampUnit = (v: number) => Math.max(-1, Math.min(1, v));
 
 export function combineInputs(a: ControlInput, b: ControlInput): ControlInput {

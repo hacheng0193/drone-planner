@@ -35,4 +35,24 @@ describe('ControlsHelp', () => {
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape' }));
     expect(panel.hidden).toBe(true);
   });
+
+  it('opens the gamepad setup and reports a custom mapping', () => {
+    const parent = document.createElement('div');
+    document.body.append(parent);
+    const help = new ControlsHelp(parent);
+    let opened = 0;
+    let custom = false;
+    help.addGamepadSetup(() => opened++, () => custom);
+    const toggle = parent.querySelector<HTMLButtonElement>('.controls-toggle')!;
+    const panel = parent.querySelector<HTMLElement>('.controls-panel')!;
+    toggle.click();
+    expect(panel.textContent).toContain('同 DJI 美國手');
+    toggle.click();
+    custom = true;
+    toggle.click();
+    expect(panel.textContent).toContain('已自訂');
+    parent.querySelector<HTMLButtonElement>('.gamepad-setup-open')!.click();
+    expect(opened).toBe(1);
+    expect(panel.hidden).toBe(true);
+  });
 });

@@ -18,6 +18,8 @@ import { newShot, type Shot, type ViewState } from './state/project';
 import { nearestNeighborShots } from './engine/shot';
 import type { PlanMode } from './modes/plan/PlanMode';
 import { ProjectManager } from './ui/projectManager';
+import { GamepadSetup } from './ui/gamepadSetup';
+import { isDefaultMapping } from './modes/explore/gamepadMapping';
 import { decodeViewHash, encodeViewHash } from './state/urlState';
 import { LocalProjectStore } from './storage/LocalProjectStore';
 import { readFlag, resolveStorage, writeFlag } from './storage/safeStorage';
@@ -246,6 +248,7 @@ async function main(): Promise<void> {
     onCaptureKey: () => void capture(),
     onTelemetry: (t) => { latestTelemetry = t; minimap?.update(t); },
     onToggleMinimap: () => minimap?.toggle(),
+    storage,
     touch,
   });
 
@@ -352,6 +355,11 @@ async function main(): Promise<void> {
     },
   });
   topbar.projectsButton.addEventListener('click', () => projectManager.show());
+  const gamepadSetup = new GamepadSetup(ui, explore.gamepad, storage);
+  topbar.controlsHelp.addGamepadSetup(() => gamepadSetup.show(), () => {
+    const mapping = explore.gamepad.mapping();
+    return mapping !== null && !isDefaultMapping(mapping);
+  });
 
   const filmstrip = new Filmstrip(filmSlot, {
     onCapture: () => void capture(),

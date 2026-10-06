@@ -344,3 +344,11 @@ body.planning .topbar .dock-toggle { display:none; }
 .project-list button { text-align:left; }
 .project-list [aria-current=true] { border-color:var(--accent);color:var(--accent); }
 .takeoff-panel { display:grid;gap:8px;padding:12px 0;border-block:1px solid var(--border); }
+.gamepad-setup-open { width: 100%; margin-top: 10px; }
+.gamepad-dialog .gamepad-table { width: 100%; border-collapse: collapse; margin: 8px 0 12px; }
+.gamepad-dialog .gamepad-table th { padding: 4px 8px 4px 0; text-align: left; font-weight: 600; }
+.gamepad-dialog .gamepad-table td { padding: 4px 0; color: var(--muted); }
+.gamepad-dialog .gamepad-device { font-weight: 600; word-break: break-all; }
+.gamepad-dialog .gamepad-note, .gamepad-dialog .gamepad-progress, .gamepad-dialog .gamepad-current { color: var(--muted); font-size: 13px; }
+.gamepad-dialog .gamepad-prompt { font-size: 18px; margin: 16px 0; }
+.gamepad-dialog .gamepad-status { color: var(--accent); min-height: 1em; }
