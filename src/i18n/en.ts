@@ -259,4 +259,5 @@ export const en: Record<MessageKey, string> = {
   'film.thumbAlt': 'Shot {n}',
   'film.gimbal': 'Gimbal {deg}°',
   'film.delete': 'Delete',
+  'export.speedInvalid': 'Speed must be between 0.1 and 15 m/s.',
 };

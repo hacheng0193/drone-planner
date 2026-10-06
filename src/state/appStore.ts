@@ -1,7 +1,7 @@
 import { t } from '../i18n';
 import { StorageFullError, type ProjectStore } from '../storage/ProjectStore';
 import { debounce, type Debounced } from '../util/debounce';
-import { parseGeoPosition, parseViewState, type GeoPosition, type Project, type Shot, type ViewState } from './project';
+import { isFlightSpeed, parseGeoPosition, parseViewState, type GeoPosition, type Project, type Shot, type ViewState } from './project';
 import { editShot, type ShotEdit } from '../engine/shot';
 
 type Listener = (project: Project) => void;
@@ -35,8 +35,12 @@ export class AppStore {
     };
   }
 
-  addShot(shot: Shot): void {
-    this.update((p) => ({ ...p, shots: [...p.shots, shot] }));
+  /** Appends, or inserts right after `afterId` when that shot exists. */
+  addShot(shot: Shot, afterId?: string): void {
+    this.update((p) => {
+      const i = afterId === undefined ? -1 : p.shots.findIndex(s => s.id === afterId);
+      return { ...p, shots: i < 0 ? [...p.shots, shot] : [...p.shots.slice(0, i + 1), shot, ...p.shots.slice(i + 1)] };
+    });
   }
 
   removeShot(id: string): void {
@@ -95,6 +99,11 @@ export class AppStore {
       ...p,
       shots: p.shots.map(({ thumbnail: _dropped, ...rest }) => rest),
     }));
+  }
+
+  setFlightSpeed(speed: number): void {
+    if (!isFlightSpeed(speed)) throw new Error('Invalid flight speed');
+    this.update((p) => ({ ...p, flightSpeed: speed }));
   }
 
   setDateTime(instant: Date): void {

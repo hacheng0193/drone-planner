@@ -20,3 +20,15 @@ it('discards a pending template read and restores a shared takeoff reference aft
  expect(host.querySelector('[role=status]')!.textContent).toBe('');
  expect(host.querySelector<HTMLInputElement>('input[placeholder=WGS84]')!.value).toBe('70');
 });
+it('stores the route speed in the project and follows project switches',async()=> {
+ const store=new AppStore(createProject(),new LocalProjectStore(new MemoryStorage()),()=>{}),host=document.createElement('div');
+ new ExportPanel(host,store,()=>{});
+ const speed=host.querySelector<HTMLInputElement>('input[max="15"]')!;
+ expect(speed.value).toBe('3');
+ speed.value='6';speed.dispatchEvent(new Event('change'));
+ expect(store.get().flightSpeed).toBe(6);
+ speed.value='99';speed.dispatchEvent(new Event('change'));
+ expect(store.get().flightSpeed).toBe(6);expect(speed.value).toBe('6');
+ await store.openProject({...createProject(),flightSpeed:9});
+ expect(speed.value).toBe('9');
+});

@@ -49,7 +49,14 @@ export interface Project {
   dateTime: string;
   lastView: ViewState | null;
   shots: Shot[];
+  /** Mission cruise speed (m/s), shared by the DJI export and the route preview. */
+  flightSpeed: number;
 }
+
+export const DEFAULT_FLIGHT_SPEED = 3;
+export const FLIGHT_SPEED_RANGE = [0.1, 15] as const;
+export const isFlightSpeed = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= FLIGHT_SPEED_RANGE[0] && v <= FLIGHT_SPEED_RANGE[1];
 
 export function createProject(now = new Date(), id: string = crypto.randomUUID()): Project {
   const iso = now.toISOString();
@@ -64,6 +71,7 @@ export function createProject(now = new Date(), id: string = crypto.randomUUID()
     dateTime: iso,
     lastView: null,
     shots: [],
+    flightSpeed: DEFAULT_FLIGHT_SPEED,
   };
 }
 
@@ -127,6 +135,8 @@ export function parseProject(raw: unknown): Project | null {
     dateTime,
     lastView: lastView == null ? null : parseViewState(lastView),
     shots: shots.map(parseShot).filter((s): s is Shot => s !== null),
+    // Optional field added after schema 1; older projects fall back to the former export default.
+    flightSpeed: isFlightSpeed(raw.flightSpeed) ? raw.flightSpeed : DEFAULT_FLIGHT_SPEED,
     ...(raw.takeoff !== undefined ? { takeoff: takeoff as GeoPosition | null } : {}),
   };
 }

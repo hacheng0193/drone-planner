@@ -257,6 +257,7 @@ export const zhHant = {
   'film.thumbAlt': '收藏 {n}',
   'film.gimbal': '雲台 {deg}°',
   'film.delete': '刪除',
+  'export.speedInvalid': '速度須介於 0.1–15 m/s。',
 } as const;
 
 export type MessageKey = keyof typeof zhHant;
