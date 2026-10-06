@@ -46,6 +46,24 @@ describe('AppStore', () => {
     expect(store.get().shots).toEqual([]);
   });
 
+  it('inserts a shot after the given one, or appends when it is unknown', () => {
+    const store = new AppStore(createProject(new Date(), 'p1'), fakePersist(), vi.fn());
+    const [a, b, c, d] = [newShot(view, 1), newShot(view, 2), newShot(view, 3), newShot(view, 4)];
+    store.addShot(a); store.addShot(b);
+    store.addShot(c, a.id);
+    store.addShot(d, 'missing');
+    expect(store.get().shots.map(s => s.id)).toEqual([a.id, c.id, b.id, d.id]);
+  });
+
+  it('validates and stores the flight speed', () => {
+    const store = new AppStore(createProject(new Date(), 'p1'), fakePersist(), vi.fn());
+    store.setFlightSpeed(8);
+    expect(store.get().flightSpeed).toBe(8);
+    expect(() => store.setFlightSpeed(0)).toThrow();
+    expect(() => store.setFlightSpeed(16)).toThrow();
+    expect(store.get().flightSpeed).toBe(8);
+  });
+
   it('keeps the shots array reference when unrelated fields change', () => {
     const store = new AppStore(createProject(new Date(), 'p1'), fakePersist(), vi.fn());
     const before = store.get().shots;

@@ -49,3 +49,18 @@ describe('project model', () => {
     expect(parseViewState({ ...view, lensIndex: -1 })).toBeNull();
   });
 });
+
+describe('flight speed', () => {
+  it('defaults new and older projects to 3 m/s and keeps valid stored speeds', () => {
+    const p = createProject();
+    expect(p.flightSpeed).toBe(3);
+    const { flightSpeed: _omit, ...legacy } = p;
+    expect(parseProject(JSON.parse(JSON.stringify(legacy)))?.flightSpeed).toBe(3);
+    expect(parseProject({ ...p, flightSpeed: 7.5 })?.flightSpeed).toBe(7.5);
+  });
+
+  it('replaces out-of-range or non-numeric speeds with the default', () => {
+    const p = createProject();
+    for (const bad of [0, 0.05, 15.1, -2, '5', Number.NaN, null]) expect(parseProject({ ...p, flightSpeed: bad })?.flightSpeed).toBe(3);
+  });
+});

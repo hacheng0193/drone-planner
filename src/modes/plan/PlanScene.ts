@@ -1,4 +1,4 @@
-import { BoundingSphere, Cartographic, Cartesian2, Cartesian3, Color, ConstantPositionProperty, HeadingPitchRange, Math as CM, Matrix4, ScreenSpaceEventHandler, ScreenSpaceEventType, Transforms, type Viewer } from 'cesium';
+import { BoundingSphere, Cartographic, ConstantProperty, type Entity, Cartesian2, Cartesian3, Color, ConstantPositionProperty, HeadingPitchRange, Math as CM, Matrix4, ScreenSpaceEventHandler, ScreenSpaceEventType, Transforms, type Viewer } from 'cesium';
 import { aspectRatio, sensorHorizontalFovRad, verticalFovRad } from '../../engine/camera';
 import { createViewer, setSceneTime } from '../../engine/scene';
 import { sunPosition } from '../../engine/sun';
@@ -17,6 +17,9 @@ export class PlanScene {
   private drag: {id:string;position:GeoPosition|null} | null = null;
   private active=false;
   private takeoff:GeoPosition|null|undefined;
+  private drone:Entity|null=null;
+  private droneHeading:Entity|null=null;
+  private dronePosition:Cartesian3|null=null;
 
   constructor(container: HTMLElement, source: SceneSource, onSelect: (id: string) => void, onError: (e: unknown) => void,
     private readonly h:{onMove:(id:string,p:GeoPosition)=>void;onPick:(mode:Exclude<MapPickMode,null>,p:GeoPosition)=>void}) {
@@ -79,6 +82,7 @@ export class PlanScene {
     this.selected = selected;
     this.takeoff = takeoff;
     const entities=this.viewer.entities; entities.removeAll();
+    if(this.drone){entities.add(this.drone);entities.add(this.droneHeading!);}
     const positions=shots.map(s=>Cartesian3.fromDegrees(s.lon,s.lat,s.height));
     if (positions.length>1) entities.add({polyline:{positions,width:3,material:Color.CYAN}});
     shots.forEach((s,i)=> {
@@ -106,9 +110,29 @@ export class PlanScene {
     this.viewer.scene.requestRender();
   }
 
+  /** Live aircraft marker (flight or mission preview); null hides it. */
+  setDrone(p:{lon:number;lat:number;height:number;heading:number}|null):void {
+    if(!p){if(this.drone){this.viewer.entities.remove(this.drone);this.viewer.entities.remove(this.droneHeading!);this.drone=this.droneHeading=null;this.viewer.scene.requestRender();}return;}
+    const origin=Cartesian3.fromDegrees(p.lon,p.lat,p.height),h=CM.toRadians(p.heading);
+    const first=!this.dronePosition;this.dronePosition=origin;
+    // Without a route there is nothing else to frame: start over the aircraft instead of the globe.
+    if(first && !this.shots.length)this.fit();
+    const ahead=Matrix4.multiplyByPoint(Transforms.eastNorthUpToFixedFrame(origin),new Cartesian3(Math.sin(h)*40,Math.cos(h)*40,0),new Cartesian3());
+    if(!this.drone){
+      this.drone=this.viewer.entities.add({id:'drone',position:origin,point:{pixelSize:13,color:Color.WHITE,outlineColor:Color.DEEPPINK,outlineWidth:3,disableDepthTestDistance:Number.POSITIVE_INFINITY}});
+      this.droneHeading=this.viewer.entities.add({id:'drone-heading',polyline:{positions:[origin,ahead],width:3,material:Color.DEEPPINK}});
+    } else {
+      this.drone.position=new ConstantPositionProperty(origin);
+      this.droneHeading!.polyline!.positions=new ConstantProperty([origin,ahead]);
+    }
+    this.viewer.scene.requestRender();
+  }
+
   fit(): void {
-    if (!this.shots.length) return;
-    const sphere=BoundingSphere.fromPoints(this.shots.map(s=>Cartesian3.fromDegrees(s.lon,s.lat,s.height)));
+    const points=this.shots.map(s=>Cartesian3.fromDegrees(s.lon,s.lat,s.height));
+    if(!points.length && this.dronePosition)points.push(this.dronePosition);
+    if (!points.length) return;
+    const sphere=BoundingSphere.fromPoints(points);
     this.viewer.camera.viewBoundingSphere(sphere,new HeadingPitchRange(0,-CM.PI_OVER_TWO,Math.max(250,sphere.radius*3)));
     this.viewer.camera.lookAtTransform(Matrix4.IDENTITY);
   }

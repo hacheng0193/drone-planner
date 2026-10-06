@@ -43,7 +43,7 @@ export function setSceneTime(viewer: Viewer, instant: Date): void {
   viewer.scene.requestRender();
 }
 
-export function applyDroneCamera(viewer: Viewer, s: DroneState, hfovRad: number): void {
+export function applyDroneCamera(viewer: Viewer, s: Pick<DroneState, 'lon' | 'lat' | 'height' | 'heading' | 'gimbalPitch'>, hfovRad: number): void {
   viewer.camera.setView({
     destination: Cartesian3.fromDegrees(s.lon, s.lat, s.height),
     orientation: { heading: CesiumMath.toRadians(s.heading), pitch: CesiumMath.toRadians(s.gimbalPitch), roll: 0 },

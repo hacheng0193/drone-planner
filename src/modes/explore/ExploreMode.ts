@@ -21,7 +21,7 @@ import { t } from '../../i18n';
 import { getLens, getProfile, lensLabel, type DroneProfile, type Lens } from '../../profiles/drones';
 import type { AppStore } from '../../state/appStore';
 import { newShot, type Shot, type ViewState } from '../../state/project';
-import { CHROME, stageRect } from '../../ui/layout';
+import { CHROME, fitAspect, stageRect, type Rect } from '../../ui/layout';
 import type { MinimapTelemetry } from '../../ui/minimap/Minimap';
 import type { KeepTime } from '../../ui/timePanel';
 import { GamepadController } from './gamepad';
@@ -80,6 +80,8 @@ export class ExploreMode {
   private readonly hud: Hud;
   private readonly touch: TouchControls | null;
   private chromeBottom: number = CHROME.bottom;
+  /** Set by planning mode: the camera is fitted inside this rect (app coordinates) instead of the full window. */
+  private area: Rect | null = null;
 
   constructor(private readonly o: ExploreOptions) {
     o.viewer.scene.screenSpaceCameraController.enableInputs = false;
@@ -294,21 +296,39 @@ export class ExploreMode {
     this.layout();
   }
 
+  /** Planning mode places the camera; null returns to the full-window flight layout. */
+  setArea(area: Rect | null): void {
+    this.area = area;
+    this.layout();
+  }
+
   layout(): void {
-    if (!this.active) return;
+    // Planning keeps placing the camera while flying is paused (mission preview, swapped views).
+    if (!this.active && !this.area) return;
     this.touch?.reset();
     const app = this.o.stage.parentElement!;
-    const fullscreen = app.classList.contains('flight-fullscreen');
-    const top = fullscreen ? 0 : document.querySelector<HTMLElement>('.topbar')?.offsetHeight ?? CHROME.top;
-    const bottom = fullscreen ? 0 : this.chromeBottom;
-    const { width, height } = app.getBoundingClientRect();
-    const r = stageRect(width, height, aspectRatio(this.aspect), bottom, top);
-    Object.assign(this.o.overlay.style, { top: `${top}px`, bottom: `${bottom}px` });
-    this.o.overlay.style.setProperty('--camera-left', `${r.left}px`);
+    let r: Rect, top: number, bottom: number, overlayLeft = 0, overlayWidth: number | null = null;
+    if (this.area) {
+      const a = this.area, fit = fitAspect(a.width, a.height, aspectRatio(this.aspect));
+      r = { ...fit, left: a.left + fit.left, top: a.top + fit.top };
+      top = a.top; bottom = app.getBoundingClientRect().height - a.top - a.height;
+      overlayLeft = a.left; overlayWidth = a.width;
+    } else {
+      const fullscreen = app.classList.contains('flight-fullscreen');
+      top = fullscreen ? 0 : document.querySelector<HTMLElement>('.topbar')?.offsetHeight ?? CHROME.top;
+      bottom = fullscreen ? 0 : this.chromeBottom;
+      const { width, height } = app.getBoundingClientRect();
+      r = stageRect(width, height, aspectRatio(this.aspect), bottom, top);
+    }
+    Object.assign(this.o.overlay.style, {
+      top: `${top}px`, bottom: `${bottom}px`, left: `${overlayLeft}px`,
+      right: overlayWidth === null ? '0px' : 'auto', width: overlayWidth === null ? '' : `${overlayWidth}px`,
+    });
+    this.o.overlay.style.setProperty('--camera-left', `${r.left - overlayLeft}px`);
     this.o.overlay.style.setProperty('--camera-top', `${r.top - top}px`);
     this.o.overlay.style.setProperty('--camera-width', `${r.width}px`);
     this.o.overlay.style.setProperty('--camera-height', `${r.height}px`);
-    this.o.overlay.classList.toggle('has-side-space', r.left >= 112);
+    this.o.overlay.classList.toggle('has-side-space', r.left - overlayLeft >= 112);
     this.o.overlay.classList.toggle('dock-open', bottom > 0);
     Object.assign(this.o.stage.style, {
       left: `${r.left}px`,

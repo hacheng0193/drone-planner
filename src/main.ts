@@ -14,7 +14,7 @@ import { describeFallback, loadBestSource, NoSceneSourceError, type SceneSource 
 import { describeSourceError, sourceStatuses, type SourceDescriptor } from './sources/sourceStatus';
 import { AppStore, describeSaveError } from './state/appStore';
 import { loadOrCreateProject } from './state/bootstrap';
-import { newShot, type Shot, type ViewState } from './state/project';
+import type { ViewState } from './state/project';
 import { nearestNeighborShots } from './engine/shot';
 import type { PlanMode } from './modes/plan/PlanMode';
 import { ProjectManager } from './ui/projectManager';
@@ -221,7 +221,7 @@ async function main(): Promise<void> {
   let latestTelemetry: MinimapTelemetry | null = null;
 
   const capture = async () => {
-    if (planning) return;
+    if (planning) { plan?.addFromCamera(); return; }
     const projectId = store.get().id;
     try {
       const shot = await explore.captureShot(!googleContent);
@@ -241,7 +241,7 @@ async function main(): Promise<void> {
     overlay,
     store,
     getInstant: () => timePanel.getInstant(),
-    onViewChange: (v) => syncView(v),
+    onViewChange: (v) => { syncView(v); if (planning) plan?.onView(v); },
     onLocationChange: (lat, lon, keep) => timePanel.setLocation(lat, lon, keep),
     onStatus: ({ lensLabel, aspect }) => topbar.setLens(`${lensLabel} · ${aspect}`),
     onNotice: (m) => toast(m, 'warn', 6000),
@@ -293,19 +293,12 @@ async function main(): Promise<void> {
         source: () => buildSources(loaded.source.id).find(s => s.id === loaded.source.id)!,
         onSelect: gotoShot,
         onError: (e) => toast(e instanceof Error ? e.message : String(e), 'warn', 10000),
-        onAdd: () => { void (async () => {
-          const projectId = store.get().id;
-          const selected = plan?.panel.selected;
-          let shot: Shot;
-          try {
-            shot = selected
-              ? newShot(selected, selected.altAgl, !googleContent ? selected.thumbnail : undefined)
-              : await explore.captureShot(!googleContent);
-          } catch (e) { toast(e instanceof Error ? e.message : String(e), 'warn'); return; }
-          if (store.get().id !== projectId) return;
-          store.addShot(shot);
-          if (planning) plan?.select(shot);
-        })(); },
+        camera: {
+          setArea: (area) => explore.setArea(area),
+          setFlying: (on) => explore.setActive(on),
+          capture: () => explore.captureShot(!googleContent),
+          pose: () => explore.currentView(),
+        },
       });
       return plan;
     }).catch((e: unknown) => { planLoading = null; throw e; });
@@ -329,8 +322,9 @@ async function main(): Promise<void> {
     if (active === planning) return;
     planning = active;
     document.body.classList.toggle('planning', active);
-    explore.setActive(!active);
+    // Planning keeps the flight camera: it decides where it sits and when flying is paused.
     plan?.setActive(active);
+    if (!active) explore.setActive(true);
     topbar.modeButton.textContent = t(active ? 'mode.explore' : 'mode.plan');
     topbar.modeButton.setAttribute('aria-pressed', String(active));
     if (!active && plan?.panel.selected) gotoShot(plan.panel.selected);

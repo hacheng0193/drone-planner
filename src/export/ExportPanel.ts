@@ -33,7 +33,7 @@ export class ExportPanel {
     });
     const takeoff=el('input');takeoff.type='number';takeoff.step='any';takeoff.placeholder='WGS84';
     const heightLabel=el('label',undefined,t('export.takeoff'));heightLabel.append(takeoff);
-    const speed=el('input');speed.type='number';speed.min='0.1';speed.max='15';speed.step='0.1';speed.value='3';
+    const speed=el('input');speed.type='number';speed.min='0.1';speed.max='15';speed.step='0.1';speed.value=String(store.get().flightSpeed);
     const speedLabel=el('label',undefined,t('export.speed'));speedLabel.append(speed);
     const confirm=el('input');confirm.type='checkbox';
     const confirmLabel=el('label','export-confirm',t('export.confirm'));confirmLabel.prepend(confirm);
@@ -43,16 +43,20 @@ export class ExportPanel {
     store.subscribe(p=>{
       const changed=p.id!==projectId;
       if(changed){projectId=p.id;sequence++;this.template=null;file.value='';status.textContent='';confirm.checked=false;}
+      if(document.activeElement!==speed)speed.value=String(p.flightSpeed);
       if(changed || p.takeoff!==reference){reference=p.takeoff;takeoff.value=p.takeoff?String(p.takeoff.height):'';confirm.checked=false;}
     });
     takeoff.addEventListener('input',()=>{confirm.checked=false;});
+    speed.addEventListener('change',()=>{
+      try{store.setFlightSpeed(Number(speed.value));}catch{speed.value=String(store.get().flightSpeed);status.textContent=t('export.speedInvalid');}
+    });
     const buttons=el('div','plan-tools');
     for(const kind of ['kmz','wpml'] as const) {
       const button=el('button',undefined,t(`export.${kind}`));button.type='button';
       button.addEventListener('click',()=> {
         try {
           if(!this.template || !confirm.checked || !takeoff.value.trim())throw new Error(t('export.needTemplate'));
-          const result=exportMission(this.template,store.get().shots,{takeoffHeight:Number(takeoff.value),speed:Number(speed.value)});
+          const result=exportMission(this.template,store.get().shots,{takeoffHeight:Number(takeoff.value),speed:store.get().flightSpeed});
           const filename=store.get().name.replace(/[<>:"/\\|?*\u0000-\u001f]/g,'_')||'mission';
           download(result[kind],`${filename}.${kind}`,kind==='kmz'?'application/vnd.google-earth.kmz':'application/xml');status.textContent='';
         }catch(e){status.textContent=t('export.failed',{message:e instanceof Error?e.message:String(e)});}

@@ -282,7 +282,7 @@ body.touch #flight-overlay:has(> .minimap:not(.radar-map):not([hidden])) > .navi
   body.touch #flight-overlay > .minimap.large:not(.radar-map) { width: min(440px, calc(100% - 24px)); }
 }
 
-/* Planning keeps the original scene as a live camera preview. */
+/* Planning: list | flight camera (main) with the route map in a corner; the two can swap. */
 .plan-root { position:absolute; inset:52px 0 66px; pointer-events:none !important; }
 .plan-root[hidden] { display:none; }
 .plan-sidebar { position:absolute; left:0; top:0; bottom:0; width:320px; box-sizing:border-box; padding:14px; overflow:auto; background:#0b0d10; border-right:1px solid var(--border); pointer-events:auto; }
@@ -298,8 +298,37 @@ body.touch #flight-overlay:has(> .minimap:not(.radar-map):not([hidden])) > .navi
 .plan-list .selected { border-color:var(--accent); color:var(--accent); }
 .plan-editor form > button[type=submit] { width:100%; border-color:var(--accent); color:var(--accent); }
 .plan-error { color:var(--warn); font-size:12px; }
-.plan-overview { position:absolute; left:320px; top:0; bottom:0; width:calc((100% - 320px) / 2); pointer-events:auto; }
+.plan-overview { position:absolute; pointer-events:auto; overflow:hidden; }
+.plan-root:not(.overview-main) .plan-overview { z-index:2; border:1px solid rgba(255,255,255,.35); border-radius:8px; box-shadow:0 2px 8px rgba(0,0,0,.5); }
+.plan-root:not(.overview-main) .plan-caption { display:none; }
 .plan-caption { position:absolute; left:8px; top:8px; right:8px; z-index:2; font-size:11px; padding:6px; background:var(--panel); pointer-events:none; }
+.plan-swap { position:absolute; left:calc(var(--pip-left) + var(--pip-width) - 34px); top:calc(var(--pip-top) + 6px); z-index:3; width:28px; height:28px; padding:0; pointer-events:auto; border-radius:6px; background:rgba(11,13,16,.85); border:1px solid var(--border); color:inherit; cursor:pointer; }
+.plan-root.previewing .plan-swap { display:none; }
+.plan-actions { position:absolute; left:calc(var(--main-left) + 12px); top:12px; z-index:3; display:flex; flex-wrap:wrap; gap:6px; align-items:center; max-width:calc(var(--main-width) - 136px); pointer-events:none; }
+.plan-actions > * { pointer-events:auto; }
+.plan-actions button { background:rgba(11,13,16,.85); border:1px solid var(--border); border-radius:6px; padding:7px 10px; color:inherit; cursor:pointer; white-space:nowrap; }
+.plan-actions button:disabled { opacity:.4; cursor:default; }
+.plan-deviation { display:flex; gap:6px; align-items:center; padding:3px 3px 3px 10px; border:1px solid var(--warn); border-radius:6px; background:rgba(11,13,16,.85); color:var(--warn); font-size:12px; }
+.plan-deviation[hidden] { display:none; }
+.plan-root.overview-main .plan-actions, .plan-root.previewing .plan-actions { display:none; }
+.plan-root.drawer .plan-actions, .plan-root.drawer .mission-status { top:52px; }
+.mission-bar { position:absolute; left:calc(var(--main-left) + 12px); bottom:34px; width:calc(var(--main-width) - var(--pip-width) - 36px); box-sizing:border-box; z-index:3; display:flex; align-items:center; gap:8px; padding:6px 10px; background:rgba(11,13,16,.88); border:1px solid var(--border); border-radius:8px; pointer-events:auto; }
+.plan-root.drawer .mission-bar { width:calc(var(--main-width) - 24px); }
+.mission-bar[hidden], .mission-status[hidden] { display:none; }
+.mission-bar button { background:#151a21; border:1px solid var(--border); border-radius:5px; padding:5px 8px; color:inherit; cursor:pointer; white-space:nowrap; }
+.mission-rate[aria-pressed=true] { border-color:var(--accent); color:var(--accent); }
+.mission-track { position:relative; flex:1; min-width:80px; height:24px; }
+.mission-track input { position:absolute; inset:0; width:100%; margin:0; }
+.mission-ticks { position:absolute; left:0; right:0; top:50%; height:6px; transform:translateY(-50%); z-index:1; pointer-events:none; }
+.mission-ticks b { position:absolute; top:-3px; width:2px; height:12px; margin-left:-1px; background:var(--accent); }
+.mission-approach { position:absolute; left:0; top:0; height:100%; background:rgba(255,211,77,.55); border-radius:3px; }
+.mission-clock { font-size:12px; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.mission-status { position:absolute; left:calc(var(--main-left) + 12px); top:12px; z-index:3; display:flex; gap:10px; align-items:center; padding:6px 10px; border-radius:6px; background:rgba(11,13,16,.85); font-size:13px; font-variant-numeric:tabular-nums; pointer-events:none; }
+.mission-status small { color:var(--muted); }
+.mission-rec { color:#ff4d4d; font-weight:600; }
+/* Attribution stays visible (Google / Cesium terms) but no longer covers small views. */
+body.planning .cesium-widget-credits { font-size:9px; line-height:1.25; }
+body.planning .cesium-widget-credits img { max-height:14px; width:auto; }
 .plan-exports { border-top:1px solid var(--border); padding-top:14px; margin-top:14px; }
 .plan-exports details { margin-top:14px; font-size:12px; line-height:1.7; }
 .plan-exports summary { cursor:pointer; font-weight:600; }
@@ -308,28 +337,27 @@ body.touch #flight-overlay:has(> .minimap:not(.radar-map):not([hidden])) > .navi
 .plan-exports ol { padding-left:20px; }
 .plan-exports a { color:var(--accent); }
 body.planning .dock { height:66px; grid-template-rows:66px; }
-body.planning .dock > :first-child, body.planning .dock-toggle, body.planning .hud, body.planning .minimap, body.planning .touch-controls { display:none; }
+body.planning .dock > :first-child, body.planning .dock-toggle, body.planning .minimap, body.planning .navigation-radar, body.planning .flight-fullscreen-toggle { display:none; }
+/* With the radar hidden, the compass is the only heading cue left while flying in planning. */
+body.planning #flight-overlay:has(.navigation-radar) .hud-compass { display:block; }
 body.planning .dock.collapsed .timepanel { display:grid; }
 .film-plan { margin:8px; background:#151a21; border:1px solid var(--accent); border-radius:6px; padding:8px 12px; white-space:nowrap; cursor:pointer; }
-@media(max-width:900px) {
-  .plan-sidebar { width:260px; }
-  .plan-overview { left:260px; width:calc(100% - 260px); height:50%; bottom:auto; }
-}
 body.planning .dock.collapsed { display:grid; }
 body.planning .topbar .dock-toggle { display:none; }
 @media(max-width:720px) {
   body.planning .plan-root { top:calc(44px + env(safe-area-inset-top)); }
 }
-.plan-preview-label { position:absolute; right:12px; top:10px; padding:6px 10px; background:var(--panel); color:var(--muted); font-size:12px; }
-@media(max-width:900px) { .plan-preview-label { top:calc(50% + 10px); } }
 .plan-sidebar-toggle { display:none; pointer-events:auto; }
-@media(max-width:600px) {
-  .plan-overview { left:0; width:100%; }
+@media(max-width:900px) {
   .plan-sidebar { display:none; width:min(340px,100%); z-index:4; padding-top:54px; }
   .plan-editor-open .plan-sidebar { display:block; }
   .plan-sidebar-toggle { display:block; position:absolute; left:8px; top:8px; z-index:5; padding:8px 12px; border-radius:6px; background:#151a21; border:1px solid var(--accent); cursor:pointer; }
-  .plan-caption { top:50px; }
+  .plan-root.overview-main .plan-caption { top:50px; }
+  /* The corner view takes the compass's top-right spot. */
+  body.planning #flight-overlay .hud-compass, body.planning #flight-overlay:has(.navigation-radar) .hud-compass { display:none; }
+  .plan-actions { max-width:calc(var(--main-width) - var(--pip-width) - 36px); }
 }
+@media(max-width:600px) { .mission-clock { display:none; } .mission-bar { gap:4px; padding:4px 6px; } }
 .topbar .mode-switch { white-space:nowrap; flex:none; }
 @media(min-width:721px) and (max-width:1400px) { .topbar .brand, .topbar .lens { display:none; } }
 .topbar .projects-switch { flex:none;white-space:nowrap; }
