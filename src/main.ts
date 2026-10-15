@@ -41,6 +41,7 @@ import { FlightFullscreen } from './ui/fullscreen';
 import { throttle } from './util/throttle';
 import { LatestOnly } from './util/latestOnly';
 import { el } from './util/dom';
+import { isRenderMode } from './render/settle';
 
 const env = {
   googleKey: import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim() || undefined,
@@ -86,8 +87,9 @@ const nextPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() 
 const SHADOWS_KEY = 'dp:shadows';
 
 async function main(): Promise<void> {
-  // Initialize Vercel Web Analytics
-  inject();
+  const render = isRenderMode(location.search);
+  // Initialize Vercel Web Analytics (not for scripted frame capture)
+  if (!render) inject();
 
   // Site storage can be blocked (privacy settings); fall back to memory instead of failing to start.
   const { storage, persistent } = resolveStorage(() => window.localStorage);
@@ -103,7 +105,7 @@ async function main(): Promise<void> {
 
   // First visit: let the visitor pick a language while the 3D scene loads in the background.
   // Nothing user-facing is built until they have, so every string comes out in their language.
-  const splash = storedLang ? null : new Splash();
+  const splash = storedLang || render ? null : new Splash();
   const languageChosen = splash
     ? splash.chooseLanguage().then((lang) => {
         setLang(lang);
@@ -126,6 +128,12 @@ async function main(): Promise<void> {
     return;
   }
   await languageChosen;
+  if (render) {
+    // A bare canvas for the capture pipeline; none of the interactive app is built.
+    const { installRenderMode } = await import('./render/renderMode');
+    installRenderMode(viewer);
+    return;
+  }
   if (!persistent) toast(t('storage.blocked'), 'warn', 10000);
   // Reasons are described only now, so they come out in the chosen language.
   const failures = describeFailures(loaded.errors);
