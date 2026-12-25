@@ -5,6 +5,7 @@ import { NavigationRadar } from './NavigationRadar';
 import { t } from '../../i18n';
 import { el } from '../../util/dom';
 import { fovWedge } from './geometry';
+import { setIconLabel } from '../icons';
 import type { MinimapTiles } from './tiles';
 
 export interface MinimapTelemetry {
@@ -26,7 +27,7 @@ export class Minimap {
   private readonly takeoff: L.CircleMarker;
   private readonly drone: L.Marker;
   private readonly arrow = el('div', 'minimap-drone');
-  private readonly recenter = el('button', 'minimap-recenter', '⌖');
+  private readonly recenter = el('button', 'minimap-recenter');
   private readonly radar: NavigationRadar;
   private readonly route: L.Polyline;
   private readonly destinationPin: L.CircleMarker;
@@ -42,7 +43,7 @@ export class Minimap {
     private readonly onPickTakeoff: (lat: number, lon: number) => void,
   ) {
     stage.append(this.root);
-    this.radar = new NavigationRadar(stage, tiles, () => this.show());
+    this.radar = new NavigationRadar(stage, tiles, () => this.onToggle(this.toggle()));
     // Keep the wheel for map zoom instead of the gimbal, and clicks off the flight controls.
     L.DomEvent.disableScrollPropagation(this.root);
     L.DomEvent.disableClickPropagation(this.root);
@@ -68,8 +69,13 @@ export class Minimap {
     this.root.append(navigation);
     L.DomEvent.disableClickPropagation(navigation);
 
-    const size = el('button', 'minimap-size', '⤢');
+    const size = el('button', 'minimap-size');
+    size.type = this.recenter.type = 'button';
+    setIconLabel(size, 'resize', undefined, 14);
+    setIconLabel(this.recenter, 'locate', undefined, 14);
     size.title = t('minimap.size');
+    size.setAttribute('aria-label', t('minimap.size'));
+    this.recenter.setAttribute('aria-label', t('minimap.recenter'));
     size.addEventListener('click', () => this.toggleSize());
     this.recenter.title = t('minimap.recenter');
     this.recenter.hidden = true;
@@ -107,9 +113,14 @@ export class Minimap {
     this.takeoff.setLatLng([t.takeoff.lat, t.takeoff.lon]);
   }
 
-  toggle(): void {
+  /** Shows or hides the map; returns whether it is now showing. */
+  /** Called when the map is opened or closed from the radar's own button. */
+  onToggle: (open: boolean) => void = () => {};
+
+  toggle(): boolean {
     this.root.hidden = !this.root.hidden;
     if (!this.root.hidden) this.show();
+    return !this.root.hidden;
   }
 
   private show(): void {

@@ -1,5 +1,6 @@
 import { Cesium3DTileset, type Viewer } from 'cesium';
 import { sensorHorizontalFovRad } from '../engine/camera';
+import type { Look } from '../engine/look';
 import { applyDroneCamera, groundHeightMostDetailed, sceneSettled, setSceneTime } from '../engine/scene';
 import { settle } from './settle';
 
@@ -19,6 +20,8 @@ export interface RenderApi {
   ready: true;
   setView(v: RenderView): void;
   setTime(iso: string): void;
+  /** Atmosphere and time-of-day grading; on unless the page was opened with `?look=0`. */
+  setLook(on: boolean): void;
   groundHeight(lat: number, lon: number): Promise<number | null>;
   settle(opts?: { minStableFrames?: number; timeoutMs?: number }): Promise<{ settled: boolean; frames: number }>;
   /** The next rendered frame as a PNG data URL. */
@@ -40,7 +43,7 @@ function nextRender(viewer: Viewer): Promise<void> {
  * Turns the page into a bare, full-window canvas for frame-by-frame capture: no HUD or UI,
  * full resolution, finer tiles. Driven from outside through `window.__render`.
  */
-export function installRenderMode(viewer: Viewer): RenderApi {
+export function installRenderMode(viewer: Viewer, look?: Look): RenderApi {
   document.getElementById('flight-overlay')?.remove();
   document.getElementById('ui')?.remove();
   const stage = document.getElementById('stage')!;
@@ -71,6 +74,9 @@ export function installRenderMode(viewer: Viewer): RenderApi {
     },
     setTime(iso) {
       setSceneTime(viewer, new Date(iso));
+    },
+    setLook(on) {
+      look?.setEnabled(on);
     },
     async groundHeight(lat, lon) {
       return (await groundHeightMostDetailed(viewer, lon, lat)) ?? null;

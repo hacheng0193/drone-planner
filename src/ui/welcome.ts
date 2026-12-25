@@ -2,6 +2,7 @@ import { getLang, t } from '../i18n';
 import type { KeyValueStorage } from '../storage/LocalProjectStore';
 import { readFlag, writeFlag } from '../storage/safeStorage';
 import { el } from '../util/dom';
+import { attachBeam } from './beam';
 import { PLACES, type Place } from './places';
 
 const SEEN_KEY = 'dp:welcomeSeen';
@@ -54,6 +55,8 @@ export class Welcome {
     const start = el('button', 'welcome-start', t('welcome.start'));
     start.type = 'button';
     start.addEventListener('click', () => this.hide());
+    // The one button that starts everything: a light breathes inside its edge.
+    attachBeam(start, 'pulse', true);
     card.append(title, el('p', undefined, t('welcome.intro')), tips, controls, el('p', 'welcome-places-title', t('welcome.placesTitle')), places, start);
     this.root.append(card);
     parent.append(this.root);

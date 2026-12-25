@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { el } from '../util/dom';
+import { attachBeam, type Beam } from './beam';
 import { isGoogleMapsShortLink, parseCoordinates } from './coords';
 import { geocodeAddress, GeocodeError, type GeocodeResult } from './geocode';
 import { toast } from './toast';
@@ -25,13 +26,18 @@ function writeHelpHidden(hidden: boolean): void {
 
 export class SearchBar {
   private readonly input = el('input');
+  private readonly form = el('form', 'search');
+  private readonly beam: Beam;
+  private pending = 0;
 
   constructor(
     parent: HTMLElement,
     private readonly apiKey: string | undefined,
     private readonly onLocate: (r: GeocodeResult) => Promise<void>,
   ) {
-    const form = el('form', 'search');
+    const form = this.form;
+    // A light runs along the field from submit until the drone has arrived there.
+    this.beam = attachBeam(form, 'line');
     this.input.type = 'search';
     this.input.placeholder = t(apiKey ? 'search.placeholderKey' : 'search.placeholderNoKey');
     this.input.title = t('search.title');
@@ -81,6 +87,7 @@ export class SearchBar {
       toast(t('search.shortLink'), 'warn', 10000);
       return;
     }
+    this.setBusy(true);
     try {
       const result = await this.resolve(query);
       if (!result) {
@@ -94,7 +101,18 @@ export class SearchBar {
       } else {
         toast(t('search.failed', { message: (e as Error).message }), 'warn');
       }
+    } finally {
+      this.setBusy(false);
     }
+  }
+
+  /** Counts overlapping searches, so an earlier one finishing does not end the cue for a later one. */
+  private setBusy(on: boolean): void {
+    this.pending = Math.max(0, this.pending + (on ? 1 : -1));
+    const busy = this.pending > 0;
+    this.beam.setActive(busy);
+    if (busy) this.form.setAttribute('aria-busy', 'true');
+    else this.form.removeAttribute('aria-busy');
   }
 
   private async resolve(query: string): Promise<GeocodeResult | null> {

@@ -7,7 +7,9 @@ export interface Rect {
 
 /** Space reserved for the top bar and the bottom dock (filmstrip + time panel). */
 export const CHROME = { top: 52, bottom: 150 } as const;
-/** A closed dock gives its entire height back to the flight view. */
+/** The time bar alone: what the dock keeps showing once the row of saved shots is closed. */
+export const TIME_BAR = 66;
+/** A hidden dock (phones) gives its entire height back to the flight view. */
 export const COLLAPSED_BOTTOM = 0;
 
 /** Largest rect of the given aspect that fits, centered. */

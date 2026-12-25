@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { initialDrone } from '../../../src/engine/drone';
 import { offsetLonLat } from '../../../src/engine/geo';
-import { hudModel, nextStatsMode, type HudInput } from '../../../src/modes/explore/hud';
+import { compassPoint, hudModel, nextStatsMode, splitStat, type HudInput } from '../../../src/modes/explore/hud';
 
 const base = (): HudInput => ({
   drone: initialDrone(121.5645, 25.0339, 130),
@@ -82,5 +82,51 @@ describe('nextStatsMode', () => {
     expect(nextStatsMode('full')).toBe('compact');
     expect(nextStatsMode('compact')).toBe('hidden');
     expect(nextStatsMode('hidden')).toBe('full');
+  });
+});
+
+describe('flight instruments', () => {
+  it('names the heading on the tape', () => {
+    const i = base();
+    i.drone = { ...i.drone, heading: 248 };
+    expect(hudModel(i).headingText).toBe('248° WSW');
+    expect(compassPoint(0)).toBe('N');
+    expect(compassPoint(359)).toBe('N');
+    expect(compassPoint(-90)).toBe('W');
+    expect(compassPoint(45)).toBe('NE');
+  });
+
+  it('hides the home marker at the takeoff point and aims it once away', () => {
+    const i = base();
+    expect(hudModel(i).homeRelativeDeg).toBeNull();
+    // 200 m north of home, nose to the east: home is behind and to the right.
+    const away = offsetLonLat(i.takeoff.lon, i.takeoff.lat, 0, 200);
+    i.drone = { ...i.drone, ...away, heading: 90 };
+    expect(hudModel(i).homeRelativeDeg).toBeCloseTo(90, 0);
+  });
+
+  it('places the gimbal knob within its range, level above straight down', () => {
+    const i = base();
+    i.gimbalRange = [-90, 60];
+    i.drone = { ...i.drone, gimbalPitch: -90 };
+    const down = hudModel(i);
+    expect(down.gimbalFraction).toBe(0);
+    expect(down.gimbalLevelFraction).toBeCloseTo(0.6);
+    i.drone = { ...i.drone, gimbalPitch: 60 };
+    expect(hudModel(i).gimbalFraction).toBe(1);
+  });
+
+  it('reports the light the lens is working in', () => {
+    const i = base();
+    i.sun = { azimuthDeg: 90, altitudeDeg: 2 };
+    expect(hudModel(i).phase).toBe('golden');
+    i.sun = { azimuthDeg: 90, altitudeDeg: -20 };
+    expect(hudModel(i).phase).toBe('night');
+  });
+
+  it('splits a readout into its label and value', () => {
+    expect(splitStat('H 120 m')).toEqual({ label: 'H', value: '120 m' });
+    expect(splitStat('AGL --')).toEqual({ label: 'AGL', value: '--' });
+    expect(splitStat('--')).toEqual({ label: '--', value: '' });
   });
 });

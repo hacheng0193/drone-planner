@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { el } from '../util/dom';
+import { setIconLabel } from './icons';
 
 /** Keep the scene and its controls together, with a page-filling fallback for mobile Safari. */
 export class FlightFullscreen {
@@ -65,7 +66,7 @@ export class FlightFullscreen {
 
   private render(): void {
     const label = t(this.active ? 'flight.exitFullscreen' : 'flight.fullscreen');
-    this.button.textContent = this.active ? '⤡' : '⛶';
+    setIconLabel(this.button, this.active ? 'compress' : 'expand', undefined, 20);
     this.button.title = label;
     this.button.setAttribute('aria-label', label);
     this.button.setAttribute('aria-pressed', String(this.active));

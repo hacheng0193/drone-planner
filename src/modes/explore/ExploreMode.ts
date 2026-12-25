@@ -1,4 +1,5 @@
 import { Cartesian3, Math as CesiumMath, type Viewer } from 'cesium';
+import { normalizeDeg360 } from '../../engine/geo';
 import { captureFrame } from '../../engine/capture';
 import { aspectRatio, sensorHorizontalFovRad, type OutputAspect } from '../../engine/camera';
 import {
@@ -31,6 +32,7 @@ import { KeyboardController } from './keyboard';
 import { TouchControls } from './touchControls';
 import { LatestOnly } from '../../util/latestOnly';
 import { AdaptiveResolution, GroundSampleGate } from '../../engine/renderScheduling';
+import { setAdaptiveScale } from '../../engine/quality';
 
 /** 國父紀念館廣場:開闊地面,正對台北 101 */
 export const DEFAULT_START = { lat: 25.04, lon: 121.5602 };
@@ -72,6 +74,7 @@ export class ExploreMode {
   private readonly moves = new LatestOnly();
   private lastFrame = performance.now();
   private lastSample = 0;
+  private minRenderScale = 0.7;
   private quality = new AdaptiveResolution();
   private readonly groundSamples = new GroundSampleGate();
   private lastCamera: {lon:number;lat:number;height:number;heading:number;pitch:number;fov:number} | null = null;
@@ -80,6 +83,9 @@ export class ExploreMode {
   private readonly hud: Hud;
   private readonly touch: TouchControls | null;
   private chromeBottom: number = CHROME.bottom;
+  /** Pointer drag on the camera view since the last frame, in CSS pixels. */
+  private lookDx = 0;
+  private lookDy = 0;
   /** Set by planning mode: the camera is fitted inside this rect (app coordinates) instead of the full window. */
   private area: Rect | null = null;
 
@@ -93,10 +99,40 @@ export class ExploreMode {
     // new drone pose drives tile selection and camera.changed in the same frame.
     o.viewer.scene.preUpdate.addEventListener(() => this.frame());
     o.viewer.scene.postRender.addEventListener(() => this.sample());
+    this.installPointerLook(o.stage);
     window.addEventListener('resize', () => this.layout());
     window.visualViewport?.addEventListener('resize', () => this.layout());
     this.layout();
     this.emitStatus();
+  }
+
+  /** Dragging the picture turns the aircraft and tilts the gimbal, as if grabbing the scene. */
+  private installPointerLook(stage: HTMLElement): void {
+    let pointer: number | null = null;
+    let x = 0;
+    let y = 0;
+    stage.addEventListener('pointerdown', (e) => {
+      if (!this.active || this.moves.busy || e.button !== 0 || pointer !== null) return;
+      pointer = e.pointerId;
+      x = e.clientX;
+      y = e.clientY;
+      stage.setPointerCapture?.(e.pointerId);
+      stage.classList.add('looking');
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (e.pointerId !== pointer) return;
+      this.lookDx += e.clientX - x;
+      this.lookDy += e.clientY - y;
+      x = e.clientX;
+      y = e.clientY;
+    });
+    const end = (e: PointerEvent) => {
+      if (e.pointerId !== pointer) return;
+      pointer = null;
+      stage.classList.remove('looking');
+    };
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
   }
 
   private get profile(): DroneProfile {
@@ -229,16 +265,23 @@ export class ExploreMode {
     let next = advanceDrone(this.drone, input, dt, this.speedMode, range);
     const wheel = this.keyboard.consumeWheelDegrees();
     if (wheel !== 0) next = adjustGimbal(next, wheel, range);
+    const fov = sensorHorizontalFovRad(this.lens.focal35);
+    if (this.lookDx !== 0 || this.lookDy !== 0) {
+      // One frame-width of drag sweeps one field of view, so the point under the cursor follows it.
+      const degPerPx = CesiumMath.toDegrees(fov) / Math.max(1, this.o.stage.clientWidth);
+      next = adjustGimbal({ ...next, heading: normalizeDeg360(next.heading - this.lookDx * degPerPx) }, this.lookDy * degPerPx, range);
+      this.lookDx = 0;
+      this.lookDy = 0;
+    }
     this.drone = resolveGround(next, this.ground, this.lastSafe);
 
     const d = this.drone;
-    const fov = sensorHorizontalFovRad(this.lens.focal35);
     const previous = this.lastCamera;
     const changed = !previous || d.lon !== previous.lon || d.lat !== previous.lat || d.height !== previous.height ||
       d.heading !== previous.heading || d.gimbalPitch !== previous.pitch || fov !== previous.fov;
     const scale = this.quality.update(now, dt * 1000, changed);
     if (scale !== null) {
-      this.o.viewer.resolutionScale = scale;
+      setAdaptiveScale(this.o.viewer, scale);
       this.o.viewer.scene.requestRender();
     }
     if (changed) {
@@ -279,8 +322,10 @@ export class ExploreMode {
         sun: sunPosition(this.o.getInstant(), this.drone.lat, this.drone.lon),
         maxAgl: this.profile.maxAglMeters,
         speedMode: this.speedMode,
+        gimbalRange: this.profile.gimbalPitchRange,
       }),
     );
+    this.hud.setStreaming(!settledScene);
     this.o.onTelemetry({
       lon: this.drone.lon,
       lat: this.drone.lat,
@@ -288,6 +333,14 @@ export class ExploreMode {
       hfovRad: sensorHorizontalFovRad(this.lens.focal35),
       takeoff: this.takeoff,
     });
+  }
+
+  /** How far the render buffer may shrink while moving; follows the chosen picture quality. */
+  setMinRenderScale(scale: number): void {
+    this.minRenderScale = scale;
+    this.quality = new AdaptiveResolution(scale);
+    setAdaptiveScale(this.o.viewer, 1);
+    this.o.viewer.scene.requestRender();
   }
 
   /** Height the bottom dock currently takes (it can be collapsed on touch devices). */
@@ -347,15 +400,17 @@ export class ExploreMode {
 
   setActive(active: boolean): void {
     this.active = active;
+    this.lookDx = 0;
+    this.lookDy = 0;
     this.o.overlay.hidden = !active;
     this.touch?.reset();
     this.moves.cancel();
     this.keyboard.setEnabled(active);
     this.lastFrame = performance.now();
     this.lastCamera = null;
-    this.quality = new AdaptiveResolution();
+    this.quality = new AdaptiveResolution(this.minRenderScale);
     if (active) {
-      this.o.viewer.resolutionScale = 1;
+      setAdaptiveScale(this.o.viewer, 1);
       this.layout();
       this.o.viewer.scene.requestRender();
     }
