@@ -85,13 +85,40 @@ npm run build
 
 逐格輸出用的 `?render=1` 模式預設套用寫實光影;加上 `&look=0`,或在腳本裡呼叫 `window.__render.setLook(false)`,可以輸出未調色的畫面。
 
-### 逐格輸出(render mode)的引用規範與責任
+### 逐格輸出(render mode)的使用條款與責任
 
-`?render=1` 輸出的畫格含有第三方圖資(Google 寫實 3D、Cesium ion、OpenStreetMap 等),其著作權與使用條款屬於各提供者,不屬於本網站。
+`?render=1` 輸出的畫格含有第三方圖資,著作權與使用條款屬於各提供者,不屬於本網站。以下是 2026 年 12 月查閱各提供者公開條款後的重點整理,**不是法律意見,也不保證完整或仍為最新**;一切以各提供者網站上的現行條款為準。
 
-- **使用者須自行補齊引用規範。** 使用 render mode 前,請自行查閱並遵守所用圖資來源的服務條款與來源標示(attribution)要求,例如 [Google Map Tiles API 政策](https://developers.google.com/maps/documentation/tile/policies)、Cesium ion 服務條款、[OpenStreetMap 著作權說明](https://www.openstreetmap.org/copyright)。這包括在輸出的影像或影片上加上必要的來源標示,並確認該來源是否允許儲存、再製、公開發布或商業使用。
-- **本網站不代為處理。** 輸出的畫格不保證帶有完整或符合規定的來源標示,本網站也不保證任何輸出內容符合各來源的條款。
-- **本網站不負任何法律責任。** 因使用 render mode 及其輸出內容而產生的任何爭議、損害或法律責任,概由使用者自行承擔,本網站及其作者不負任何責任。
+**各來源的主要限制**
+
+- **Google 寫實 3D(Map Tiles API)**:依 [Map Tiles API 政策](https://developers.google.com/maps/documentation/tile/policies)與 [Google Maps Platform 服務條款](https://cloud.google.com/maps-platform/terms),
+  - 除條款明定的例外,不得預先擷取、索引、儲存或快取內容,也不得離線使用。**把畫格存成圖檔或影片,很可能就落在這項限制內**(這是本專案的解讀,Google 的條款沒有逐字提到螢幕錄影或截圖)。
+  - 影片方面,政策明文允許的只有**宣傳影片**:不超過 30 秒、內容是展示你自己應用程式的功能、清楚標示 "for promotional purposes only"、符合來源標示規範、不得轉售、不得含街景影像。社群貼文、非宣傳用途的影片與靜態圖片,政策沒有明文允許。
+  - 必須顯示 Google Maps 標誌,以及圖磚回傳的資料來源字串(完整、排成一行,通常在畫面底部),不得遮蓋、修改或刪除。
+  - 不得用於影像分析、物件偵測、擷取地理資料,也不得據以製作內容(例如 3D 模型)。
+- **Cesium ion**:[定價頁](https://cesium.com/platform/cesium-ion/pricing/)把免費的 Community 方案標為僅供評估(個人專案、教育、試用),各方案皆限個人使用。[服務條款](https://cesium.com/legal/terms-of-service/)要求 Cesium ion 標誌顯著顯示(包含輸出的畫面)、不得移除任何標示,並禁止為離線或本機環境複製、儲存或再散布其輸出。經 ion 取得的 Google 內容另受其[第三方條款](https://cesium.com/legal/third-party-terms/)拘束。
+- **OpenStreetMap**:資料採 ODbL 授權。公開使用時須標示 OpenStreetMap 並說明資料以 ODbL 提供(連到 [openstreetmap.org/copyright](https://www.openstreetmap.org/copyright) 即可)。依[標示準則](https://osmfoundation.org/wiki/Licence/Attribution_Guidelines),影片可標在圖上、片尾或說明欄,標在片尾或說明欄時須附上該網址;靜態圖片比照互動地圖。
+
+**本網站做了什麼、沒做什麼**
+
+- render mode 的畫面上保留各來源的標示。
+- `window.__render.frame()` 回傳的畫格只有 3D 畫面本身,**不含任何來源標示**。
+- `window.__render.attribution()` 回傳目前畫面所需的來源標示文字(提供者名稱、著作權字串、標誌名稱),供你自行加到輸出上。提供者要求的標誌圖樣(例如 Google Maps 標誌)須自行依其規範取得並加上。
+- 本網站不會替你判斷某種用途是否獲得允許,也不會替你取得授權。
+- 自行架設時,圖資是用**你自己的** Cesium ion token 與 Google 金鑰取得的,與提供者之間的契約關係存在於你和提供者之間。
+
+**使用者的責任**
+
+使用 render mode 即表示你了解並同意:
+
+1. 使用前自行查閱並遵守所用圖資來源的現行條款,包括是否允許儲存、匯出、公開發布與商業使用。
+2. 自行在輸出的影像或影片上補齊提供者要求的來源標示。
+3. 需要條款未允許的用途時,自行向提供者取得授權。
+4. 因你使用 render mode 或其輸出,致本網站或其作者遭第三人請求或受有損害時,由你負責處理並賠償。
+
+**責任限制**
+
+本網站依「現狀」提供,不就 render mode 的輸出是否符合任何第三方條款或法令作任何明示或默示的保證。在法律允許的最大範圍內,因使用 render mode 及其輸出所生的任何爭議、損害或第三人請求,由使用者自行承擔,本網站及其作者不負責任。依法不得預先免除的責任(例如民法第 222 條所定故意或重大過失之責任),不在此限。
 
 架構與規格:`docs/superpowers/specs/2026-09-30-drone-planner-design.md`
 

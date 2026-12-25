@@ -1,4 +1,6 @@
+// @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
+import { readCredits } from '../../src/render/renderMode';
 import { isRenderMode, settle } from '../../src/render/settle';
 
 describe('isRenderMode', () => {
@@ -39,5 +41,28 @@ describe('settle', () => {
     const r = await settle(() => false, c.step, { minStableFrames: 3, timeoutMs: 160, now: c.now });
     expect(r.settled).toBe(false);
     expect(r.frames).toBeLessThanOrEqual(11);
+  });
+});
+
+describe('readCredits', () => {
+  it('lists every credit once, logos by name, without the expand control', () => {
+    const container = document.createElement('div');
+    container.innerHTML = `
+      <div class="cesium-widget-credits">
+        <div class="cesium-credit-logoContainer">
+          <span><a href="https://cesium.com/"><img src="ion.png" title="Cesium ion"></a></span>
+          <span><img src="google.png" alt="Google"></span>
+        </div>
+        <div class="cesium-credit-textContainer">
+          <span>Google</span><span class="cesium-credit-delimiter"> • </span><span>Data SIO, NOAA,   U.S. Navy</span>
+        </div>
+        <a class="cesium-credit-expand-link">Data attribution</a>
+        <div class="cesium-credit-lightbox"><ul><li>Landsat / Copernicus</li><li>Google</li></ul></div>
+      </div>`;
+    expect(readCredits(container)).toEqual(['Cesium ion', 'Google', 'Data SIO, NOAA, U.S. Navy', 'Landsat / Copernicus']);
+  });
+
+  it('is empty when nothing is credited', () => {
+    expect(readCredits(document.createElement('div'))).toEqual([]);
   });
 });

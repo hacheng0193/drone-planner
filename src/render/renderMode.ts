@@ -24,9 +24,50 @@ export interface RenderApi {
   setLook(on: boolean): void;
   groundHeight(lat: number, lon: number): Promise<number | null>;
   settle(opts?: { minStableFrames?: number; timeoutMs?: number }): Promise<{ settled: boolean; frames: number }>;
-  /** The next rendered frame as a PNG data URL. */
+  /** The next rendered frame as a PNG data URL: the 3D view only, without the on-screen credits. */
   frame(): Promise<string>;
+  /**
+   * The credit lines the data providers require for the view now on screen (provider names,
+   * copyright strings, logo names), read from the credit display. A frame carries none of them:
+   * whoever saves or publishes one has to add them, and any logo the provider requires.
+   */
+  attribution(): string[];
 }
+
+/** The text of every credit in a Cesium credit container, logos by their name, in display order without repeats. */
+export function readCredits(container: Element): string[] {
+  const lines: string[] = [];
+  const add = (text: string | null | undefined) => {
+    const line = text?.replace(/\s+/g, ' ').trim();
+    // Separators between credits (a lone bullet) are not credits.
+    if (line && /[\p{L}\p{N}]/u.test(line) && !lines.includes(line)) lines.push(line);
+  };
+  const walk = (node: Element) => {
+    // The link that opens the full list is a control, not a credit.
+    if (node.classList.contains('cesium-credit-expand-link')) return;
+    if (node instanceof HTMLImageElement) {
+      add(node.alt || node.title);
+      return;
+    }
+    if (node.children.length === 0) {
+      add(node.textContent);
+      return;
+    }
+    for (const child of Array.from(node.childNodes)) {
+      if (child.nodeType === Node.TEXT_NODE) add(child.textContent);
+      else if (child instanceof Element) walk(child);
+    }
+  };
+  walk(container);
+  return lines;
+}
+
+const NOTICE = [
+  'Render mode: frames contain third-party map data (Google, Cesium ion, OpenStreetMap).',
+  'Their terms limit storing, exporting and publishing it, and require attribution. Frames carry no',
+  'attribution: call __render.attribution() for the lines to add. Meeting those terms is your',
+  'responsibility; see "逐格輸出(render mode)的使用條款與責任" in the README.',
+].join('\n');
 
 /** Resolves after the next frame Cesium actually draws. */
 function nextRender(viewer: Viewer): Promise<void> {
@@ -48,8 +89,9 @@ export function installRenderMode(viewer: Viewer, look?: Look): RenderApi {
   document.getElementById('ui')?.remove();
   const stage = document.getElementById('stage')!;
   Object.assign(stage.style, { position: 'fixed', inset: '0', width: '100vw', height: '100vh' });
-  // The capture pipeline burns in its own attribution line.
-  (viewer.bottomContainer as HTMLElement).style.display = 'none';
+  // The providers' credits stay on screen, as their terms ask. Frames come off the canvas and so
+  // carry none of them: attribution() hands the same lines to whoever saves a frame.
+  console.info(NOTICE);
   viewer.resolutionScale = 1;
   viewer.resize();
 
@@ -83,6 +125,9 @@ export function installRenderMode(viewer: Viewer, look?: Look): RenderApi {
     },
     settle({ minStableFrames = 4, timeoutMs = 20000 } = {}) {
       return settle(() => sceneSettled(viewer), () => nextRender(viewer), { minStableFrames, timeoutMs });
+    },
+    attribution() {
+      return readCredits(viewer.bottomContainer);
     },
     frame() {
       return new Promise((resolve, reject) => {
