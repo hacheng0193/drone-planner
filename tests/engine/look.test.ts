@@ -57,4 +57,11 @@ describe('lookForSun', () => {
     expect(r).toBeGreaterThan(b);
     expect(Math.max(...lookForSun(-30).haze)).toBeLessThan(0.15);
   });
+
+  it('blackens the sky for the stars only once the sun is well down', () => {
+    for (const alt of [0, 4, 30]) expect(lookForSun(alt).night).toBe(0);
+    expect(lookForSun(-5).night).toBeLessThan(0.4);
+    expect(lookForSun(-9).night).toBeGreaterThan(0.8);
+    expect(lookForSun(-30).night).toBe(1);
+  });
 });

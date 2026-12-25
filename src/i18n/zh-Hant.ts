@@ -317,7 +317,7 @@ export const zhHant = {
   'quality.ultra': '極致',
   'settings.qualityNote': '越高越清晰,也越耗顯示卡效能與地圖流量。',
   'settings.look': '寫實光影',
-  'settings.lookNote': '天空、霧氣與色調依太陽高度變化,入夜後亮起模擬的窗戶與路燈;僅供參考,燈光位置並非實景,不含雲量與天氣。',
+  'settings.lookNote': '天空、霧氣與色調依太陽高度變化,入夜後亮起模擬的窗戶、路燈與星空;僅供參考,燈光位置並非實景,不含雲量與天氣。',
   'settings.language': '語言',
   'film.title': '收藏機位',
   'film.capture': '收藏',

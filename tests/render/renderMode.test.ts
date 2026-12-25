@@ -62,6 +62,14 @@ describe('readCredits', () => {
     expect(readCredits(container)).toEqual(['Cesium ion', 'Google', 'Data SIO, NOAA, U.S. Navy', 'Landsat / Copernicus']);
   });
 
+  it('adds the data providers from the full list kept outside the container', () => {
+    const container = document.createElement('div');
+    container.innerHTML = '<span><img alt="Google"></span>';
+    const full = document.createElement('div');
+    full.innerHTML = '<h2>Data provided by:</h2><ul><li>Google</li><li>Airbus</li><li>Maxar Technologies</li></ul>';
+    expect(readCredits(container, full)).toEqual(['Google', 'Airbus', 'Maxar Technologies']);
+  });
+
   it('is empty when nothing is credited', () => {
     expect(readCredits(document.createElement('div'))).toEqual([]);
   });

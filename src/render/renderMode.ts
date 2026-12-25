@@ -34,8 +34,12 @@ export interface RenderApi {
   attribution(): string[];
 }
 
-/** The text of every credit in a Cesium credit container, logos by their name, in display order without repeats. */
-export function readCredits(container: Element): string[] {
+/**
+ * The text of every credit in a Cesium credit container, logos by their name, in display order
+ * without repeats; then the entries of the full list Cesium keeps behind its "Data attribution"
+ * link, which is where a tileset's own data providers are named.
+ */
+export function readCredits(container: Element, fullList?: Element | null): string[] {
   const lines: string[] = [];
   const add = (text: string | null | undefined) => {
     const line = text?.replace(/\s+/g, ' ').trim();
@@ -59,6 +63,7 @@ export function readCredits(container: Element): string[] {
     }
   };
   walk(container);
+  for (const item of Array.from(fullList?.querySelectorAll('li') ?? [])) add(item.textContent);
   return lines;
 }
 
@@ -127,7 +132,7 @@ export function installRenderMode(viewer: Viewer, look?: Look): RenderApi {
       return settle(() => sceneSettled(viewer), () => nextRender(viewer), { minStableFrames, timeoutMs });
     },
     attribution() {
-      return readCredits(viewer.bottomContainer);
+      return readCredits(viewer.bottomContainer, viewer.container.querySelector('.cesium-credit-lightbox-overlay'));
     },
     frame() {
       return new Promise((resolve, reject) => {

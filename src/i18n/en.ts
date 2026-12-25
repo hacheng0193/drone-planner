@@ -319,7 +319,7 @@ export const en: Record<MessageKey, string> = {
   'quality.ultra': 'Ultra',
   'settings.qualityNote': 'Higher is sharper, and uses more GPU power and map data.',
   'settings.look': 'Realistic light',
-  'settings.lookNote': 'Sky, haze and colour follow the height of the sun, and simulated windows and street lamps come on after dark. A guide only: the lights are not where the real ones are, and there are no clouds or weather.',
+  'settings.lookNote': 'Sky, haze and colour follow the height of the sun, and simulated windows, street lamps and stars come on after dark. A guide only: the lights are not where the real ones are, and there are no clouds or weather.',
   'settings.language': 'Language',
   'film.title': 'Saved shots',
   'film.capture': 'Save',
