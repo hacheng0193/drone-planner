@@ -32,6 +32,7 @@ import { OSM_TILES, type MinimapTiles } from './ui/minimap/tiles';
 // import { createGoogleTiles } from './ui/minimap/tiles';
 import { SearchBar } from './ui/searchBar';
 import { Splash } from './ui/splash';
+import { hasAcceptedTerms, recordTermsAccepted, TermsDialog } from './ui/terms';
 import { markWelcomeSeen, shouldShowWelcome, Welcome } from './ui/welcome';
 import { isTouchDevice } from './modes/explore/touchControls';
 import { COLLAPSED_BOTTOM, CHROME, TIME_BAR } from './ui/layout';
@@ -120,6 +121,17 @@ async function main(): Promise<void> {
         splash.showLoading();
       })
     : Promise.resolve();
+  // Nobody uses the site before agreeing to its terms. They go up as soon as the language is
+  // known, over the loading screen, so reading them costs no extra wait. Scripted frame capture
+  // has no interface to show them in: there the README's terms apply and the console says so.
+  let terms: TermsDialog | null = null;
+  const termsAgreed = languageChosen.then(async () => {
+    if (render) return;
+    terms = new TermsDialog();
+    if (hasAcceptedTerms(storage)) return;
+    await terms.ask();
+    recordTermsAccepted(storage);
+  });
   if (splash) await nextPaint();
 
   const viewer = createViewer(stage);
@@ -204,6 +216,7 @@ async function main(): Promise<void> {
         persistView();
         location.reload();
       },
+      onOpenTerms: () => terms?.view(),
     },
   );
   topbar.setSources(
@@ -469,6 +482,7 @@ async function main(): Promise<void> {
   // Keep the loading state until a safe drone height is known and its first frame is drawn.
   await nextPaint();
   splash?.dismiss();
+  await termsAgreed;
   if (shouldShowWelcome(storage, arrivedWithLink)) welcome.show();
 
   // The 2D provider may take additional network round trips; it does not gate the 3D camera.

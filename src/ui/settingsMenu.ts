@@ -11,6 +11,7 @@ export interface SettingsHandlers {
   look: boolean;
   onLook(enabled: boolean): void;
   onLangChange(lang: Lang): void;
+  onOpenTerms(): void;
 }
 
 /** One place for how the picture is drawn and where it comes from: quality, lighting, map source, language. */
@@ -79,12 +80,21 @@ export class SettingsMenu {
     lang.title = t('lang.switchTitle');
     lang.addEventListener('click', () => h.onLangChange(other));
 
+    const terms = el('button', 'settings-terms', t('terms.open'));
+    terms.type = 'button';
+    terms.addEventListener('click', () => {
+      // Close the menu first: the terms open over the whole page.
+      button.click();
+      h.onOpenTerms();
+    });
+
     panel.append(
       this.section(t('settings.quality'), quality, t('settings.qualityNote')),
       this.row(t('settings.look'), lookSwitch, t('settings.lookNote')),
       this.section(t('source.groupLabel'), this.sourceSwitch),
       this.row(t('settings.language'), lang),
       el('p', 'settings-accuracy', t('topbar.accuracyNote')),
+      terms,
     );
     this.root.append(button, panel);
     attachPopover(button, panel);
