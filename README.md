@@ -85,6 +85,14 @@ npm run build
 
 逐格輸出用的 `?render=1` 模式預設套用寫實光影;加上 `&look=0`,或在腳本裡呼叫 `window.__render.setLook(false)`,可以輸出未調色的畫面。
 
+### 逐格輸出(render mode)的引用規範與責任
+
+`?render=1` 輸出的畫格含有第三方圖資(Google 寫實 3D、Cesium ion、OpenStreetMap 等),其著作權與使用條款屬於各提供者,不屬於本網站。
+
+- **使用者須自行補齊引用規範。** 使用 render mode 前,請自行查閱並遵守所用圖資來源的服務條款與來源標示(attribution)要求,例如 [Google Map Tiles API 政策](https://developers.google.com/maps/documentation/tile/policies)、Cesium ion 服務條款、[OpenStreetMap 著作權說明](https://www.openstreetmap.org/copyright)。這包括在輸出的影像或影片上加上必要的來源標示,並確認該來源是否允許儲存、再製、公開發布或商業使用。
+- **本網站不代為處理。** 輸出的畫格不保證帶有完整或符合規定的來源標示,本網站也不保證任何輸出內容符合各來源的條款。
+- **本網站不負任何法律責任。** 因使用 render mode 及其輸出內容而產生的任何爭議、損害或法律責任,概由使用者自行承擔,本網站及其作者不負任何責任。
+
 架構與規格:`docs/superpowers/specs/2026-09-30-drone-planner-design.md`
 
 ## 規劃與輸出（第 3、4 期）
