@@ -31,3 +31,11 @@ export function horizontalDistance(a: LonLat, b: LonLat): number {
   const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
   return 2 * EARTH_RADIUS_M * Math.asin(Math.min(1, Math.sqrt(h)));
 }
+
+/** Initial great-circle bearing from `a` to `b`, in degrees clockwise from north, [0, 360). */
+export function bearingDeg(a: LonLat, b: LonLat): number {
+  const dLon = toRad(b.lon - a.lon);
+  const y = Math.sin(dLon) * Math.cos(toRad(b.lat));
+  const x = Math.cos(toRad(a.lat)) * Math.sin(toRad(b.lat)) - Math.sin(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.cos(dLon);
+  return normalizeDeg360(toDeg(Math.atan2(y, x)));
+}

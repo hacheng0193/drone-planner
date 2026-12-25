@@ -8,6 +8,9 @@ import { SHOT_ACTIONS, type Shot } from '../../state/project';
 import { el } from '../../util/dom';
 import { aimShot } from '../../engine/planning';
 
+/** A number as a person would write it: no float noise such as 121.55700000000002. */
+const tidy = (n: number, digits: number): string => String(Number(n.toFixed(digits)));
+
 export class PlanPanel {
   private selectedId: string | null = null;
   private lastShots: readonly Shot[] | null = null;
@@ -90,21 +93,27 @@ export class PlanPanel {
     const field = (name: string, key: MessageKey, input: HTMLInputElement | HTMLSelectElement) => {
       input.name = name; const label = el('label', undefined, t(key)); label.append(input); form.append(label); return input;
     };
+    // Fields show rounded numbers; one left as shown keeps the shot's exact value, so saving does not nudge it.
+    const shown = new Map<string, string>();
+    const num = (n: 'lat' | 'lon' | 'height' | 'heading' | 'pitch' | 'holdSec'): number => {
+      const v = (form.elements.namedItem(n) as HTMLInputElement).value;
+      return v === shown.get(n) ? s[n] : Number(v);
+    };
     for (const [name, key, min, max] of [
       ['lat', 'plan.lat', -90, 90], ['lon','plan.lon',-180,180], ['height','plan.height',-1000,15000],
       ['heading','plan.heading',0,360], ['pitch','plan.pitch', ...getProfile(s.profileId).gimbalPitchRange], ['holdSec','plan.hold',0,3600],
     ] as const) {
       const input = el('input'); input.type = 'number'; input.step = 'any'; input.required = true;
-      input.min = String(min); input.max = String(max); input.value = String(s[name]); field(name, key, input);
+      input.min = String(min); input.max = String(max); input.value = tidy(s[name], name === 'lat' || name === 'lon' ? 6 : 1); shown.set(name, input.value); field(name, key, input);
     }
     const agl = el('input'); agl.type='number';agl.step='any';agl.min='0';agl.max='15000';agl.disabled=s.altAgl===null;
-    agl.value=s.altAgl===null?'':String(s.altAgl);agl.placeholder=t('plan.unknown');field('altAgl','plan.aglEdit',agl);
+    agl.value=s.altAgl===null?'':tidy(s.altAgl,1);agl.placeholder=t('plan.unknown');field('altAgl','plan.aglEdit',agl);
     const height=form.elements.namedItem('height') as HTMLInputElement;
-    const sameLocation=()=>Number((form.elements.namedItem('lat') as HTMLInputElement).value)===s.lat && Number((form.elements.namedItem('lon') as HTMLInputElement).value)===s.lon;
-    agl.addEventListener('input',()=> {if(s.altAgl!==null && sameLocation() && agl.value.trim())height.value=String(s.height-s.altAgl+Number(agl.value));});
-    height.addEventListener('input',()=> {if(s.altAgl!==null && sameLocation())agl.value=String(Number(height.value)-(s.height-s.altAgl));});
+    const sameLocation=()=>num('lat')===s.lat && num('lon')===s.lon;
+    agl.addEventListener('input',()=> {if(s.altAgl!==null && sameLocation() && agl.value.trim())height.value=tidy(s.height-s.altAgl+Number(agl.value),1);});
+    height.addEventListener('input',()=> {if(s.altAgl!==null && sameLocation())agl.value=tidy(num('height')-(s.height-s.altAgl),1);});
     for(const k of ['lat','lon']) (form.elements.namedItem(k) as HTMLInputElement).addEventListener('input',()=> {
-      agl.disabled=s.altAgl===null || !sameLocation();if(agl.disabled)agl.value='';else agl.value=String(Number(height.value)-(s.height-s.altAgl!));
+      agl.disabled=s.altAgl===null || !sameLocation();if(agl.disabled)agl.value='';else agl.value=tidy(num('height')-(s.height-s.altAgl!),1);
     });
     if(this.h.onSample)form.append(this.button('plan.sample',()=>this.h.onSample!(s)));
     if(s.altAgl===null)form.append(el('small',undefined,t('plan.groundUnknown')));
@@ -144,9 +153,10 @@ export class PlanPanel {
       try {
         const val = (n:string) => (form.elements.namedItem(n) as HTMLInputElement).value;
         const patch: ShotEdit = {};
-        for (const n of ['lat','lon','height','heading','pitch','holdSec','lensIndex'] as const) {
-          if (!val(n).trim()) throw new Error('Empty field'); patch[n]=Number(val(n));
+        for (const n of ['lat','lon','height','heading','pitch','holdSec'] as const) {
+          if (!val(n).trim()) throw new Error('Empty field'); patch[n]=num(n);
         }
+        if (!val('lensIndex').trim()) throw new Error('Empty field'); patch.lensIndex=Number(val('lensIndex'));
         const [date,clock] = val('time').split('T');
         if (!date || !clock) throw new Error('Missing date');
         const [hours,minutes] = clock.split(':').map(Number);

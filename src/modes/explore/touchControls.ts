@@ -1,9 +1,11 @@
 import { NO_INPUT, type ControlInput } from '../../engine/drone';
 import { t } from '../../i18n';
+import { iconSvg, type IconName } from '../../ui/icons';
 import { el } from '../../util/dom';
 import { stickVector, touchToInput, type StickValue } from './touchMath';
 
 const ZERO: StickValue = { x: 0, y: 0 };
+const ICONS: Partial<Record<string, true>> = { camera: true, map: true, info: true, chevronUp: true, chevronDown: true, lock: true, unlock: true, turnLeft: true, turnRight: true };
 
 /** Coarse pointers are touch screens; `?touch` forces the controls on for desktop testing. */
 export function isTouchDevice(): boolean {
@@ -24,25 +26,25 @@ export class TouchControls {
     root.addEventListener('contextmenu', (e) => e.preventDefault());
 
     const actions = el('div', 'touch-btns touch-actions');
-    actions.append(this.actionButton('📷', 'KeyF', t('controls.save')), this.actionButton('C', 'KeyC', t('controls.speed')), this.actionButton('🗺', 'KeyM', t('controls.minimap')), this.actionButton('ⓘ', 'KeyI', t('controls.stats')));
+    actions.append(this.actionButton('camera', 'KeyF', t('controls.save')), this.actionButton('C', 'KeyC', t('controls.speed')), this.actionButton('map', 'KeyM', t('controls.minimap')), this.actionButton('info', 'KeyI', t('controls.stats')));
 
     const gimbal = el('div', 'touch-btns touch-gimbal');
-    gimbal.append(this.holdButton('▲', 1, t('controls.gimbal')), this.holdButton('▼', -1, t('controls.gimbal')));
+    gimbal.append(this.holdButton('chevronUp', 1, t('controls.gimbal')), this.holdButton('chevronDown', -1, t('controls.gimbal')));
 
     const leftPad = this.stick('touch-stick-left', (v) => (this.left = v), () => this.yawLocked);
     const yaw = el('div', 'touch-btns touch-yaw');
-    const turnLeft = this.holdButton('↶', -1, t('touch.turnLeft'), 'yaw');
+    const turnLeft = this.holdButton('turnLeft', -1, t('touch.turnLeft'), 'yaw');
     turnLeft.classList.add('touch-yaw-left');
-    const turnRight = this.holdButton('↷', 1, t('touch.turnRight'), 'yaw');
+    const turnRight = this.holdButton('turnRight', 1, t('touch.turnRight'), 'yaw');
     turnRight.classList.add('touch-yaw-right');
-    const lock = this.button('🔓', t('touch.yawLock'));
+    const lock = this.button('unlock', t('touch.yawLock'));
     lock.classList.add('touch-yaw-lock');
     lock.setAttribute('aria-pressed', 'false');
     lock.addEventListener('click', () => {
       this.reset();
       this.yawLocked = !this.yawLocked;
       leftPad.classList.toggle('yaw-locked', this.yawLocked);
-      lock.textContent = this.yawLocked ? '🔒' : '🔓';
+      lock.innerHTML = iconSvg(this.yawLocked ? 'lock' : 'unlock', 20);
       const label = t(this.yawLocked ? 'touch.yawUnlock' : 'touch.yawLock');
       lock.title = label;
       lock.setAttribute('aria-label', label);
@@ -162,7 +164,10 @@ export class TouchControls {
   }
 
   private button(label: string, title: string): HTMLButtonElement {
-    const b = el('button', 'touch-btn', label);
+    const b = el('button', 'touch-btn');
+    // An icon where the set has one; otherwise the key's own letter.
+    if (label in ICONS) b.innerHTML = iconSvg(label as IconName, 20);
+    else b.textContent = label;
     b.type = 'button';
     b.title = title;
     b.setAttribute('aria-label', title);

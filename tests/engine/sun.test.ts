@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { dayPhaseSegments, lightPhase, sunEvents, sunPosition } from '../../src/engine/sun';
+import { dayPhaseSegments, lightMoments, lightPhase, sunEvents, sunPosition } from '../../src/engine/sun';
+import { zonedToUtc } from '../../src/engine/time';
 
 const TAIPEI = { lat: 25.033, lon: 121.5654, tz: 'Asia/Taipei' };
 
@@ -40,5 +41,38 @@ describe('sun', () => {
     expect(e.sunset!).toBeGreaterThan(1110);
     expect(e.sunset!).toBeLessThan(1140);
     expect(sunEvents('2026-06-21', 'Europe/Oslo', 69.65, 18.96).sunrise).toBeNull();
+  });
+});
+
+describe('lightMoments', () => {
+  const day = '2026-12-24';
+  const m = lightMoments(day, TAIPEI.tz, TAIPEI.lat, TAIPEI.lon);
+  const altitudeAt = (minutes: number) => sunPosition(zonedToUtc({ date: day, minutes }, TAIPEI.tz), TAIPEI.lat, TAIPEI.lon).altitudeDeg;
+
+  it('orders the moments through the day', () => {
+    const order = [m.sunrise, m.morningGolden, m.noon, m.eveningGolden, m.sunset, m.blue, m.night];
+    for (const v of order) expect(v).not.toBeNull();
+    for (let i = 1; i < order.length; i++) expect(order[i]!).toBeGreaterThan(order[i - 1]!);
+  });
+
+  it('lands each jump in the light it is named after', () => {
+    expect(lightPhase(altitudeAt(m.morningGolden!))).toBe('golden');
+    expect(lightPhase(altitudeAt(m.eveningGolden!))).toBe('golden');
+    expect(lightPhase(altitudeAt(m.blue!))).toBe('blue');
+    expect(lightPhase(altitudeAt(m.night!))).toBe('night');
+    expect(altitudeAt(m.night!)).toBeLessThan(-17);
+    expect(lightPhase(altitudeAt(m.noon!))).toBe('day');
+    expect(Math.abs(altitudeAt(m.sunset!))).toBeLessThan(1.5);
+  });
+
+  it('has no night jump where midsummer never gets dark', () => {
+    expect(lightMoments('2026-06-21', 'Europe/London', 51.5, -0.12).night).toBeNull();
+  });
+
+  it('reports no sunrise or sunset in the polar night', () => {
+    const polar = lightMoments('2026-12-24', 'Arctic/Longyearbyen', 78.22, 15.65);
+    expect(polar.sunrise).toBeNull();
+    expect(polar.sunset).toBeNull();
+    expect(polar.eveningGolden).toBeNull();
   });
 });

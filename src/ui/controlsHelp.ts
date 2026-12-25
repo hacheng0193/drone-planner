@@ -1,5 +1,6 @@
 import { t } from '../i18n';
 import { el } from '../util/dom';
+import { setIconLabel } from './icons';
 
 export interface ControlRow {
   keys: string;
@@ -31,6 +32,7 @@ export function controlGroups(): ControlGroup[] {
       title: t('controls.gimbalCamera'),
       rows: [
         { keys: t('controls.gimbalKeys'), action: t('controls.gimbal') },
+        { keys: t('controls.dragKey'), action: t('controls.drag') },
         { keys: 'L', action: t('controls.lens') },
         { keys: 'V', action: t('controls.aspect') },
         { keys: 'G', action: t('controls.grid') },
@@ -51,15 +53,18 @@ export function controlGroups(): ControlGroup[] {
 
 /** A button that expands a panel listing every control, so nobody has to memorise the fading hint. */
 export class ControlsHelp {
-  private readonly button = el('button', 'controls-toggle', t('controls.button'));
-  private readonly panel = el('div', 'controls-panel');
+  private readonly button = el('button', 'controls-toggle');
+  private readonly panel = el('div', 'controls-panel popover');
   private gamepadCell: HTMLElement | null = null;
   private isGamepadCustom: () => boolean = () => false;
 
   constructor(parent: HTMLElement) {
     this.panel.hidden = true;
     this.panel.id = 'controls-panel';
-    this.button.dataset.short = t('controls.short');
+    this.button.type = 'button';
+    this.button.title = t('controls.button');
+    this.button.setAttribute('aria-label', t('controls.button'));
+    setIconLabel(this.button, 'keyboard', t('controls.short'));
     this.button.setAttribute('aria-controls', this.panel.id);
     this.button.setAttribute('aria-expanded', 'false');
     for (const group of controlGroups()) {

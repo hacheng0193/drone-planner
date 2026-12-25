@@ -43,3 +43,36 @@ describe('SearchBar help memory', () => {
     expect(second.querySelector<HTMLButtonElement>('.search-help-toggle')!.textContent).toBe('顯示介紹');
   });
 });
+
+describe('SearchBar working cue', () => {
+  it('lights the field from submit until the drone has arrived, and marks it busy', async () => {
+    const parent = document.createElement('div');
+    let arrive!: () => void;
+    const onLocate = vi.fn(() => new Promise<void>((resolve) => { arrive = resolve; }));
+    new SearchBar(parent, undefined, onLocate);
+    const form = parent.querySelector<HTMLFormElement>('form.search')!;
+    const beam = form.querySelector<HTMLElement>('.beam')!;
+    expect(beam.getAttribute('aria-hidden')).toBe('true');
+    expect(beam.classList.contains('on')).toBe(false);
+
+    form.querySelector('input')!.value = '25.0339, 121.5645';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(onLocate).toHaveBeenCalled());
+    expect(beam.classList.contains('on')).toBe(true);
+    expect(form.getAttribute('aria-busy')).toBe('true');
+
+    arrive();
+    await vi.waitFor(() => expect(beam.classList.contains('on')).toBe(false));
+    expect(form.hasAttribute('aria-busy')).toBe(false);
+  });
+
+  it('ends the cue when the search fails', async () => {
+    const parent = document.createElement('div');
+    new SearchBar(parent, undefined, vi.fn(() => Promise.reject(new Error('offline'))));
+    const form = parent.querySelector<HTMLFormElement>('form.search')!;
+    form.querySelector('input')!.value = '25.0339, 121.5645';
+    form.dispatchEvent(new Event('submit', { cancelable: true }));
+    await vi.waitFor(() => expect(form.hasAttribute('aria-busy')).toBe(false));
+    expect(form.querySelector('.beam')!.classList.contains('on')).toBe(false);
+  });
+});

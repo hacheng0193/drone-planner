@@ -2,6 +2,8 @@ import 'cesium/Build/Cesium/Widgets/widgets.css';
 import './styles.css';
 import { inject } from '@vercel/analytics';
 import { createViewer, setSceneTime } from './engine/scene';
+import { installLook } from './engine/look';
+import { applyQuality, readQuality, writeQuality } from './engine/quality';
 import { hasWebGL2 } from './engine/support';
 import { detectLang, getLang, readLang, setLang, t, writeLang } from './i18n';
 import { DEFAULT_START, ExploreMode } from './modes/explore/ExploreMode';
@@ -14,7 +16,7 @@ import { describeFallback, loadBestSource, NoSceneSourceError, type SceneSource 
 import { describeSourceError, sourceStatuses, type SourceDescriptor } from './sources/sourceStatus';
 import { AppStore, describeSaveError } from './state/appStore';
 import { loadOrCreateProject } from './state/bootstrap';
-import type { ViewState } from './state/project';
+import type { Shot, ViewState } from './state/project';
 import { nearestNeighborShots } from './engine/shot';
 import type { PlanMode } from './modes/plan/PlanMode';
 import { ProjectManager } from './ui/projectManager';
@@ -32,7 +34,7 @@ import { SearchBar } from './ui/searchBar';
 import { Splash } from './ui/splash';
 import { markWelcomeSeen, shouldShowWelcome, Welcome } from './ui/welcome';
 import { isTouchDevice } from './modes/explore/touchControls';
-import { COLLAPSED_BOTTOM, CHROME } from './ui/layout';
+import { COLLAPSED_BOTTOM, CHROME, TIME_BAR } from './ui/layout';
 import { orderByPreference, readPreferredSource, writePreferredSource } from './ui/sourcePreference';
 import { TimePanel } from './ui/timePanel';
 import { showFatal, toast } from './ui/toast';
@@ -41,6 +43,7 @@ import { FlightFullscreen } from './ui/fullscreen';
 import { throttle } from './util/throttle';
 import { LatestOnly } from './util/latestOnly';
 import { el } from './util/dom';
+import { isRenderMode } from './render/settle';
 
 const env = {
   googleKey: import.meta.env.VITE_GOOGLE_MAPS_KEY?.trim() || undefined,
@@ -84,10 +87,16 @@ function describeUnavailable(failures: Record<string, string>): string {
 const nextPaint = () => new Promise<void>((resolve) => requestAnimationFrame(() => setTimeout(resolve)));
 
 const SHADOWS_KEY = 'dp:shadows';
+const LOOK_KEY = 'dp:look';
+const MINIMAP_KEY = 'dp:minimap';
+const SHOTS_OPEN_KEY = 'dp:shotsOpen';
 
 async function main(): Promise<void> {
-  // Initialize Vercel Web Analytics
-  inject();
+  const render = isRenderMode(location.search);
+  // Read before anything rewrites it: flying keeps the hash in step with the view.
+  const arrivedWithLink = location.hash;
+  // Initialize Vercel Web Analytics (not for scripted frame capture)
+  if (!render) inject();
 
   // Site storage can be blocked (privacy settings); fall back to memory instead of failing to start.
   const { storage, persistent } = resolveStorage(() => window.localStorage);
@@ -103,7 +112,7 @@ async function main(): Promise<void> {
 
   // First visit: let the visitor pick a language while the 3D scene loads in the background.
   // Nothing user-facing is built until they have, so every string comes out in their language.
-  const splash = storedLang ? null : new Splash();
+  const splash = storedLang || render ? null : new Splash();
   const languageChosen = splash
     ? splash.chooseLanguage().then((lang) => {
         setLang(lang);
@@ -126,6 +135,15 @@ async function main(): Promise<void> {
     return;
   }
   await languageChosen;
+  // Capture runs take the grade unless the script opts out (?look=0); a visitor's own choice is remembered.
+  const look = installLook(viewer, render ? new URLSearchParams(location.search).get('look') !== '0' : readFlag(storage, LOOK_KEY, true));
+  if (import.meta.env.DEV) (window as unknown as { __look: unknown }).__look = look;
+  if (render) {
+    // A bare canvas for the capture pipeline; none of the interactive app is built.
+    const { installRenderMode } = await import('./render/renderMode');
+    installRenderMode(viewer, look);
+    return;
+  }
   if (!persistent) toast(t('storage.blocked'), 'warn', 10000);
   // Reasons are described only now, so they come out in the chosen language.
   const failures = describeFailures(loaded.errors);
@@ -146,6 +164,17 @@ async function main(): Promise<void> {
   let plan: PlanMode | null = null;
   if (initialView && DRONE_PROFILES.some((p) => p.id === initialView.profileId)) store.setDroneProfile(initialView.profileId);
 
+  const touch = isTouchDevice();
+  document.body.classList.toggle('touch', touch);
+  // Phones start on the light preset: three times the pixel density costs battery and map data.
+  let quality = readQuality(storage, touch ? 'standard' : 'high');
+  let pixelRatio = window.devicePixelRatio;
+  const applyPictureQuality = () => {
+    pixelRatio = window.devicePixelRatio;
+    explore.setMinRenderScale(applyQuality(viewer, quality, pixelRatio).minAdaptiveScale);
+  };
+  applyQuality(viewer, quality, pixelRatio);
+
   const topbar = new TopBar(
     ui,
     store.get().droneProfileId,
@@ -158,10 +187,23 @@ async function main(): Promise<void> {
           pitch: Math.min(p.gimbalPitchRange[1], Math.max(p.gimbalPitchRange[0], plan.panel.selected.pitch)) });
       }
     },
-    (lang) => {
-      writeLang(storage, lang);
-      persistView();
-      location.reload();
+    {
+      quality,
+      onQuality: (q) => {
+        quality = q;
+        writeQuality(storage, q);
+        applyPictureQuality();
+      },
+      look: look.enabled,
+      onLook: (on) => {
+        look.setEnabled(on);
+        writeFlag(storage, LOOK_KEY, on);
+      },
+      onLangChange: (lang) => {
+        writeLang(storage, lang);
+        persistView();
+        location.reload();
+      },
     },
   );
   topbar.setSources(
@@ -173,8 +215,7 @@ async function main(): Promise<void> {
     },
     (s) => toast(t('source.unusable', { label: s.label, reason: s.reason ?? t('source.unknownReason') }), 'warn', 8000),
   );
-  const touch = isTouchDevice();
-  document.body.classList.toggle('touch', touch);
+
   const dock = el('div', 'dock');
   dock.id = 'flight-dock';
   const filmSlot = el('div');
@@ -227,6 +268,7 @@ async function main(): Promise<void> {
       const shot = await explore.captureShot(!googleContent);
       if (planning || store.get().id !== projectId) return;
       store.addShot(shot);
+      toast(t('capture.saved', { n: store.get().shots.length }), 'info', 2200);
       stage.classList.remove('flash');
       void stage.offsetWidth; // restart the flash animation
       stage.classList.add('flash');
@@ -247,25 +289,46 @@ async function main(): Promise<void> {
     onNotice: (m) => toast(m, 'warn', 6000),
     onCaptureKey: () => void capture(),
     onTelemetry: (t) => { latestTelemetry = t; minimap?.update(t); },
-    onToggleMinimap: () => minimap?.toggle(),
+    onToggleMinimap: () => {
+      if (!minimap) return;
+      writeFlag(storage, MINIMAP_KEY, minimap.toggle());
+    },
     storage,
     touch,
   });
 
+  applyPictureQuality();
+  // Moving the window to a screen of another density, or zooming the page, changes the pixel ratio.
+  window.addEventListener('resize', () => {
+    if (window.devicePixelRatio !== pixelRatio) applyPictureQuality();
+  });
+
   {
-    // Open the time/shot drawer only when needed, giving its height back to the camera.
-    let collapsed = true;
+    // The time bar stays in view (the light is what this tool previews); the row of saved shots
+    // above it opens on demand. A phone in landscape has no height to spare, so there the closed
+    // drawer is hidden entirely.
+    let collapsed = !readFlag(storage, SHOTS_OPEN_KEY, false) || touch;
     const toggle = topbar.dockButton;
     const applyDock = () => {
       dock.classList.toggle('collapsed', collapsed);
-      toggle.textContent = collapsed ? '◷' : '×';
+      toggle.classList.toggle('active', !collapsed);
       toggle.setAttribute('aria-expanded', String(!collapsed));
-      explore.setChromeBottom(collapsed ? COLLAPSED_BOTTOM : CHROME.bottom);
+      explore.setChromeBottom(collapsed ? (touch ? COLLAPSED_BOTTOM : TIME_BAR) : CHROME.bottom);
     };
     toggle.addEventListener('click', () => {
       collapsed = !collapsed;
+      if (!touch) writeFlag(storage, SHOTS_OPEN_KEY, !collapsed);
       applyDock();
       toggle.blur();
+    });
+    // The first saved shot opens the row, so it is clear where it went.
+    let known = store.get().shots.length;
+    store.subscribe((p) => {
+      if (p.shots.length > known && known === 0 && collapsed && !touch && !planning) {
+        collapsed = false;
+        applyDock();
+      }
+      known = p.shots.length;
     });
     applyDock();
   }
@@ -308,13 +371,13 @@ async function main(): Promise<void> {
     if (!active) planEntry.cancel();
     if (active && !plan) {
       const op = planEntry.begin();
-      topbar.modeButton.disabled = true;
+      topbar.setModeBusy(true);
       void ensurePlan().then(() => {
         if (op.isCurrent()) setPlanning(true);
       }).catch((e: unknown) => {
         if (op.isCurrent()) toast(e instanceof Error ? e.message : String(e), 'warn', 10000);
       }).finally(() => {
-        if (op.isCurrent()) topbar.modeButton.disabled = false;
+        if (op.isCurrent()) topbar.setModeBusy(false);
         op.end();
       });
       return;
@@ -325,11 +388,10 @@ async function main(): Promise<void> {
     // Planning keeps the flight camera: it decides where it sits and when flying is paused.
     plan?.setActive(active);
     if (!active) explore.setActive(true);
-    topbar.modeButton.textContent = t(active ? 'mode.explore' : 'mode.plan');
-    topbar.modeButton.setAttribute('aria-pressed', String(active));
+    topbar.setMode(active);
     if (!active && plan?.panel.selected) gotoShot(plan.panel.selected);
   };
-  topbar.modeButton.addEventListener('click', () => setPlanning(!planning));
+  topbar.onModeChange = (planning) => setPlanning(planning);
 
   const projectManager = new ProjectManager(ui, store, projects, {
     allowThumbnails: !googleContent,
@@ -364,8 +426,12 @@ async function main(): Promise<void> {
       setPlanning(true);
     },
   });
-  filmstrip.render(store.get().shots);
-  store.subscribe((p) => filmstrip.render(p.shots));
+  const renderShots = (shots: readonly Shot[]) => {
+    filmstrip.render(shots);
+    topbar.setShotCount(shots.length);
+  };
+  renderShots(store.get().shots);
+  store.subscribe((p) => renderShots(p.shots));
 
   new SearchBar(topbar.searchSlot, env.googleKey, async (r) => {
     setPlanning(false);
@@ -403,7 +469,7 @@ async function main(): Promise<void> {
   // Keep the loading state until a safe drone height is known and its first frame is drawn.
   await nextPaint();
   splash?.dismiss();
-  if (shouldShowWelcome(storage, location.hash)) welcome.show();
+  if (shouldShowWelcome(storage, arrivedWithLink)) welcome.show();
 
   // The 2D provider may take additional network round trips; it does not gate the 3D camera.
   void (async () => {
@@ -418,7 +484,9 @@ async function main(): Promise<void> {
     minimap = new Minimap(overlay, tiles, (lat, lon) => {
       void explore.teleport(lat, lon).then(() => toast(t('minimap.takeoffChanged')));
     });
-    if (touch) minimap.toggle();
+    // The round heading-up radar is always there; the larger north-up map opens on request (M).
+    if (touch || !readFlag(storage, MINIMAP_KEY, false)) minimap.toggle();
+    minimap.onToggle = (open) => writeFlag(storage, MINIMAP_KEY, open);
     if (latestTelemetry) minimap.update(latestTelemetry);
   })().catch((e: unknown) => {
     toast(t('minimap.googleFailed', { reason: describeSourceError(e) }), 'warn', 8000);

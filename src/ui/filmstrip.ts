@@ -1,6 +1,7 @@
 import type { Shot } from '../state/project';
 import { t } from '../i18n';
 import { el } from '../util/dom';
+import { setIconLabel } from './icons';
 
 export interface FilmstripHandlers {
   onCapture(): void;
@@ -24,8 +25,11 @@ export class Filmstrip {
   render(shots: readonly Shot[]): void {
     if (shots === this.rendered) return;
     this.rendered = shots;
-    const capture = el('button', 'film-capture', '⭐');
+    const capture = el('button', 'film-capture');
+    capture.type = 'button';
     capture.title = t('film.captureTitle');
+    capture.setAttribute('aria-label', t('film.captureTitle'));
+    setIconLabel(capture, 'camera', t('film.capture'), 20);
     capture.addEventListener('click', () => {
       capture.blur();
       this.h.onCapture();
@@ -65,6 +69,7 @@ export class Filmstrip {
     });
     const del = el('button', 'del', '×');
     del.title = t('film.delete');
+    del.setAttribute('aria-label', t('film.delete'));
     del.addEventListener('click', () => this.h.onDelete(shot.id));
     wrap.append(thumb, el('span', 'idx', String(index + 1)), del);
     return wrap;

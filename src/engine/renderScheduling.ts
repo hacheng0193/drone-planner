@@ -5,6 +5,9 @@ export class AdaptiveResolution {
   private lastAdjustment = 0;
   private lastMovement = 0;
 
+  /** `minScale`: the smallest buffer scale allowed while moving. */
+  constructor(private readonly minScale = 0.7) {}
+
   /** Returns a new scale only when the render buffer should be resized. */
   update(now: number, frameMs: number, moving: boolean): number | null {
     if (!moving) {
@@ -28,7 +31,7 @@ export class AdaptiveResolution {
     if (this.observedFrames < 20 || now - this.lastAdjustment < 750) return null;
 
     const next = this.averageFrameMs > 26
-      ? Math.max(0.7, Number((this.scale - 0.15).toFixed(2)))
+      ? Math.max(this.minScale, Number((this.scale - 0.15).toFixed(2)))
       : this.averageFrameMs < 19
         ? Math.min(1, Number((this.scale + 0.15).toFixed(2)))
         : this.scale;
